@@ -60,6 +60,13 @@ service cloud.firestore {
     match /clocknotes/{id} { allow read, write: if isMember(); }
     match /settings/{id}   { allow read: if isMember(); allow write: if isManager(); }
 
+    // 푸시 알림 받을 기기 목록: 본인 기기만 등록·삭제 (보내는 건 구글 스크립트가 관리자 권한으로)
+    match /pushTokens/{t} {
+      allow create, update: if isMember() && exists(memPath()) && request.resource.data.empId == mem().empId;
+      allow delete: if isMember() && exists(memPath()) && resource.data.empId == mem().empId;
+      allow read: if false;
+    }
+
     // 그 밖의 모든 경로는 막음
     match /{document=**} { allow read, write: if false; }
   }
