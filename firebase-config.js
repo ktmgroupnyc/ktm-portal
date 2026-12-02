@@ -18,7 +18,7 @@ window.MAIL_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhUDfu28_d6Hd
 
 /* ④ 푸시 알림: Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서의 "키 쌍"을 붙여넣으세요.
  *    비워 두면 푸시 알림 없이 앱 안 팝업만 동작해요. */
-window.FCM_VAPID_KEY = "";
+window.FCM_VAPID_KEY = "BCEKu4FOknHOiqshzE2LEAAAHqg8OssuqyNNYHrf1l6Uo5QVEdboKk-b7PjmZ7jALIJ4H_pOrn48nhCBxH6NgzA";
 
 /* Google 계정 로그인 버튼을 숨기려면 false로 바꾸세요. */
 window.ENABLE_GOOGLE_LOGIN = true;
