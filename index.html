@@ -459,11 +459,14 @@ td.empty{padding:18px 12px}
   .rec-sec .rec td.note-cell{width:100%;max-width:0;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
   .rec-sec .rec td.wrap-cell{word-break:keep-all;overflow-wrap:anywhere}
   .rec-sec .addbtn{margin-left:auto!important}
+  /* 잔여 요약 카드는 폰에서 숨김 → 각 표 위에 간단히 */
+  .bal{display:none!important}
+  .rec-sec summary .m-note{display:block;order:9;flex-basis:100%;font-size:12px;color:var(--muted);margin-top:2px}
   .rec-sec .addbtn~.chev{margin-left:8px!important}
   .rec-sec[data-wkkey$="|ot"] .rec thead th:nth-child(5){width:20%}
   .rec-sec[data-wkkey$="|ot"] .rec td[style*="nowrap"]{white-space:normal!important;font-size:11px}
 }
-.mf-chev,.mf-sum{display:none}
+.mf-chev,.mf-sum,.m-note{display:none}
 @media (max-width:380px){.rec.clk th,.rec.clk td{padding:6px 3px!important;font-size:11.5px!important}.rec.clk th{font-size:10.5px!important}}
 </style>
 </head>
@@ -994,7 +997,12 @@ function recordTables(id){
   const sumS=(k,t,strong)=>`<span class="sum"><span class="muted">${k}</span> <b class="${strong||''}">${t}</b></span>`;
   const sVac=sumS('총',vacFmt(bl.vacTotal))+sumS('사용',vacFmt(bl.vacUsed))+sumS('잔여',vacFmt(bl.vacLeft),'left');
   const sOt=sum('총 적립',bl.otEarn,'시간')+sum('사용/정산',bl.otUsed,'시간')+sum('잔여',bl.otLeft,'시간','left');
-  const sec=(k,title,sm,body)=>{const key=`${id}|${k}`;return `<details class="wk rec-sec" data-wkkey="${key}"${(k==='pto'||k==='vac')&&S.me.role==='director'?` data-drop="${k}"`:''} ${S.closedWk.has(key)?'':'open'}><summary><span class="wk-d">${title}</span>${sm}${(id===S.me.id||canDirectEdit(id))?`<button class="addbtn" data-add="${id}|${k==='ot'?'ot_earn':k}" title="기록 추가" aria-label="기록 추가">+</button>`:''}<span class="chev">▾</span></summary>${body}</details>`};
+  const pd=bl.pend||{};
+  const mNote={
+    pto:`${bl.carry?`이월 ${n2(bl.carry)}h + 올해 ${n2(bl.sickCur)}h · `:''}적립 ${n2(bl.sickAcc)}h${bl.sickAcc>bl.sickCap?` (한도 ${n2(bl.sickCap)}h)`:''} · 30시간당 1h${pd.pto?` · 대기 ${n2(pd.pto)}시간`:''}`,
+    vac:pd.vac?`대기 ${vacFmt(pd.vac)}`:'',
+    ot:pd.ot_earn?`대기 ${n2(pd.ot_earn)}시간 적립`:''};
+  const sec=(k,title,sm,body)=>{const key=`${id}|${k}`;return `<details class="wk rec-sec" data-wkkey="${key}"${(k==='pto'||k==='vac')&&S.me.role==='director'?` data-drop="${k}"`:''} ${S.closedWk.has(key)?'':'open'}><summary><span class="wk-d">${title}</span>${sm}${mNote[k]?`<span class="m-note">${mNote[k]}</span>`:''}${(id===S.me.id||canDirectEdit(id))?`<button class="addbtn" data-add="${id}|${k==='ot'?'ot_earn':k}" title="기록 추가" aria-label="기록 추가">+</button>`:''}<span class="chev">▾</span></summary>${body}</details>`};
   
   return `${sec('pto','Hourly PTO 및 병가 사용 내역',sPto,tbl(pto,'<th>날짜</th><th>사용</th><th colspan="2" style="text-align:left">사유</th><th style="text-align:left">비고</th>'+cfH,
       x=>{return `<td class="dcell">${fdwS(x.date)}</td><td class="neg">−${n2(x.amount)}시간</td><td class="wrap-cell" colspan="2" style="text-align:left">${h(x.reason)}${entryTools(x)}</td><td class="note-cell" style="text-align:left" title="${h(x.note)}">${h(x.note)}</td>${cfD(x.confirmedBy)}`},
