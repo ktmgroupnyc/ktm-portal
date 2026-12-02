@@ -480,7 +480,7 @@ const LOGO_SRC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA5YAAABgCAYAAABmKO
 const logoHTML=(cls)=>LOGO_SRC?`<img class="${cls}" src="${LOGO_SRC}" alt="KTM GROUP">`:`<span class="wordmark">KTM GROUP</span>`;
 const DOW='일월화수목금토';
 const CUR_YEAR=String(new Date().getFullYear());let YEAR=CUR_YEAR;const BASE_YEAR='2026';
-function yearList(){const ys=new Set([CUR_YEAR]);for(let y=+BASE_YEAR;y<=+CUR_YEAR;y++)ys.add(String(y));S.entries.forEach(x=>x.date&&ys.add(x.date.slice(0,4)));return[...ys].filter(y=>y>=BASE_YEAR).sort()}
+function yearList(){const ys=new Set([CUR_YEAR]);if(new Date().getMonth()===11)ys.add(String(+CUR_YEAR+1));/* 12월부터 다음 해 탭 미리 보이기 */for(let y=+BASE_YEAR;y<=+CUR_YEAR;y++)ys.add(String(y));S.entries.forEach(x=>x.date&&ys.add(x.date.slice(0,4)));return[...ys].filter(y=>y>=BASE_YEAR).sort()}
 function yearCfg(e,y=YEAR){const c=(e.years||{})[y];if(c)return{carryOver:+c.carryOver||0,ptoAnnual:+c.ptoAnnual||0,vacDays:+c.vacDays||0,otCarry:+c.otCarry||0};
   if(y===BASE_YEAR)return{carryOver:+e.carryOver||0,ptoAnnual:+e.ptoAnnual||0,vacDays:+e.vacDays||0,otCarry:0};
   /* 이후 연도: 전년도 잔여(PTO 시간·연차 일수·OT 시간)를 자동 이월 */
