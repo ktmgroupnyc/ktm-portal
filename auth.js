@@ -14,7 +14,9 @@
   const rememberEmail = em => { try { localStorage.setItem(LAST_EM, em); } catch (e) {} };
   const lastEmail = () => { try { return localStorage.getItem(LAST_EM) || ''; } catch (e) { return ''; } };
   const db = firebase.firestore();
-  db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); // 오프라인·빠른 로딩용 (안 되면 그냥 넘어감)
+  // 기기 저장(오프라인 캐시)은 끔: 데이터를 덮어쓴 뒤 예전 저장본 때문에 '불러오는 중'에서 멈추는 문제가 있었음.
+  // 예전에 저장돼 있던 Firestore 저장본은 지워서 정리함.
+  try { if (indexedDB.databases) indexedDB.databases().then(ds => ds.forEach(d => { if (/firestore/i.test(d.name || '')) indexedDB.deleteDatabase(d.name); })).catch(() => {}); } catch (e) {}
 
   const OWNER = String(window.OWNER_EMAIL || '').trim().toLowerCase();
   const lower = x => String(x || '').trim().toLowerCase();
