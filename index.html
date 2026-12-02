@@ -1022,7 +1022,10 @@ function pendingView(){
   const skipOt=otQueueSkip();const done=S.reqs.filter(r=>(r.status==='approved'||r.status==='rejected')&&!(skipOt&&isOtReq(r))&&(S.me.role==='director'||r.decidedBy===S.me.name||canApprove(r))).sort((a,b)=>(b.decidedAt||0)-(a.decidedAt||0));const dCut=Date.now()-30*864e5,dRecent=r=>(r.decidedAt||0)>=dCut;const dTop=done.filter(dRecent),dRest=done.filter(r=>!dRecent(r));
   const lid=new Set(list.map(r=>r.id));const mine=S.reqs.filter(r=>r.status==='pending'&&r.empId===S.me.id&&!lid.has(r.id)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(S.me.role==='staff')return `<section><h2>내가 보낸 요청 · 대기 중 ${mine.length}건</h2>${mine.length?`<div class="reqs">${mine.map(r=>reqCard(r,{own:true})).join('')}</div>`:`<div class="tbl-wrap"><div class="empty">승인 대기 중인 요청이 없어요.</div></div>`}</section>`;
-  const pqDir=S.me.role==='director'||/박영지/.test((S.me.name||'').replace(/\s/g,''));
+  const isPhone=matchMedia('(max-width:640px)').matches;
+  // 폰: 팀별 칸 대신 최신순 한 줄 목록
+  const pqDir=!isPhone&&(S.me.role==='director'||/박영지/.test((S.me.name||'').replace(/\s/g,'')));
+  if(isPhone)list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const pqCols=(arr,opt,unit,emptyTxt,top)=>{const g={};arr.forEach(r=>{const t=(S.emps[r.empId]||{}).team||'팀 미지정';(g[t]=g[t]||[]).push(r)});const cols=['회계팀','디자인 & 마케팅팀','브랜드 디벨롭팀'];const col=t=>{const a=g[t]||[],a1=top?a.filter(top):a,a2=top?a.filter(r=>!top(r)):[];return `<div class="pq-col"><h3 class="team-h">${h(t)} · ${a.length}${unit}</h3>${a.length?`<div class="reqs">${a1.map(r=>reqCard(r,opt)).join('')}</div>${a2.length?`<details class="done-more"><summary>1달 이전 ${a2.length}건 보기</summary><div class="reqs" style="margin-top:10px">${a2.map(r=>reqCard(r,opt)).join('')}</div></details>`:''}`:`<div class="tbl-wrap"><div class="empty">${emptyTxt}</div></div>`}</div>`};const rest=Object.keys(g).filter(t=>!cols.includes(t)).sort();return `<div class="pq-cols">${cols.map(col).join('')}</div>${rest.length?`<div class="pq-cols pq-rest">${rest.map(col).join('')}</div>`:''}`};
   const byTeam=pqDir?pqCols([...list].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)),{approver:true},'건','대기 없음'):'';
   return `<section><h2>승인 대기 ${list.length}건</h2>${byTeam||(list.length?`<div class="reqs">${list.map(r=>reqCard(r,{approver:true})).join('')}</div>`:`<div class="tbl-wrap"><div class="empty">대기 중인 요청이 없어요.</div></div>`)}</section>
@@ -1700,6 +1703,7 @@ function openSelf(id){
 
 /* VISA·건강보험 카드 접기/펼치기 (폰) */
 document.addEventListener('click',ev=>{const c=ev.target.closest('[data-mfold]');if(!c||ev.target.closest('button'))return;const k=c.dataset.mfold,card=c.closest('.mfold');S.mfold.has(k)?S.mfold.delete(k):S.mfold.add(k);if(card)card.classList.toggle('open',S.mfold.has(k))});
+try{matchMedia('(max-width:640px)').addEventListener('change',()=>{if(S.tab==='pending')render()})}catch(e){}
 /* ---------- boot: auth.js 가 담당 ---------- */
 </script>
 <style id="dp-css">
