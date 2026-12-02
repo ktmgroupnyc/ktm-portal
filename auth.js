@@ -54,11 +54,11 @@
 
     on(db.collection('employees'), s => {
       S.emps = {}; s.docs.forEach(d => { S.emps[d.id] = { id: d.id, ...d.data() }; });
-      if (!S.me) { const mine = Object.values(S.emps).find(e => e.active !== false && empEmails(e).includes(em)); if (mine) { S.me = mine; S.tab = 'mine'; } }
+      if (!S.me) { const mine = Object.values(S.emps).find(e => e.active !== false && empEmails(e).includes(em)); if (mine) { S.me = mine; S.tab = 'mine'; const qt = new URLSearchParams(location.search).get('tab'); if (qt) { S.tab = qt; history.replaceState(null, '', location.pathname); } setTimeout(refreshPushToken, 1500); } }
       S.loaded.e = 1; if (S.onMe) S.onMe(S.me); render(); autoApproveRun(); scheduleSync();
     }, e => { S.loaded.e = 1; denied(e); render(); });
     on(db.collection('entries'), s => { S.entries = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded.n = 1; render(); autoApproveRun(); }, e => { S.loaded.n = 1; render(); });
-    on(db.collection('requests'), s => { S.reqs = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded.r = 1; render(); autoApproveRun(); }, e => { S.loaded.r = 1; render(); });
+    on(db.collection('requests'), s => { const prev = S.reqs; S.reqs = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded.r = 1; render(); autoApproveRun(); try { watchReqs(prev, S.reqs); } catch (e) { console.warn(e); } }, e => { S.loaded.r = 1; render(); });
     // 출퇴근 기록: 일반 직원은 본인 것만 불러옴 (읽기 횟수 절약 + 보안 규칙과 일치)
     let fullClock = false, unClock = null;
     const subClock = full => {
@@ -96,6 +96,129 @@
     for (const k of Object.keys(memDocs)) if (!want[k]) { batch.delete(db.doc('members/' + k)); n++; }
     if (n) { try { await batch.commit(); } catch (e) { console.warn('member sync failed', e); } }
   }
+
+  /* ---------- 결재 알림 메일: Google Apps Script(ktmgroupnyc@gmail.com)로 발송 ---------- */
+  if (window.MAIL_WEBAPP_URL && /^https:\/\/script\.google\.com\//.test(window.MAIL_WEBAPP_URL)) {
+    window.sendPortalMail = async ({ to, subject, body, htmlBody }) => {
+      const u = auth.currentUser; if (!u) throw { code: 'web' };
+      const idToken = await u.getIdToken();
+      let j;
+      try {
+        const r = await fetch(window.MAIL_WEBAPP_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken, to, subject, body, htmlBody }) });
+        j = await r.json();
+      } catch (e) { throw { code: 'network' }; }
+      if (!j || !j.ok) throw { code: (j && j.code) || 'network', message: j && j.error };
+      return j;
+    };
+  }
+
+  /* ---------- 알림: 앱 안 팝업 + 푸시 알림 ---------- */
+  const css = document.createElement('style');
+  css.textContent = `
+  .inapp-stack{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:30;display:grid;gap:8px;width:min(420px,calc(100% - 20px))}
+  .inapp{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px;display:flex;gap:10px;align-items:center;animation:inapp-in .2s ease-out}
+  .inapp .t{flex:1;min-width:0;font-size:14px;line-height:1.4}.inapp .t b{display:block;font-size:14.5px}
+  .inapp .x{border:0;background:none;color:var(--muted);font-size:18px;padding:2px 4px;cursor:pointer}
+  @keyframes inapp-in{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+  .push-banner{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:13.5px}
+  .push-banner .row{flex-wrap:nowrap;gap:6px}`;
+  document.head.appendChild(css);
+
+  function inAppNotice(title, text, btnLabel, onClick) {
+    let stack = document.querySelector('.inapp-stack');
+    if (!stack) { stack = document.createElement('div'); stack.className = 'inapp-stack'; document.body.appendChild(stack); }
+    const el = document.createElement('div'); el.className = 'inapp';
+    el.innerHTML = `<div class="t"><b></b><span></span></div>${btnLabel ? '<button class="btn primary small go"></button>' : ''}<button class="x" aria-label="닫기">×</button>`;
+    el.querySelector('b').textContent = title; el.querySelector('span').textContent = text;
+    const close = () => el.remove();
+    if (btnLabel) { const g = el.querySelector('.go'); g.textContent = btnLabel; g.onclick = () => { close(); onClick && onClick(); }; }
+    el.querySelector('.x').onclick = close;
+    stack.appendChild(el); setTimeout(close, 12000);
+  }
+
+  // 결재 목록이 바뀔 때: 새 결재 → 승인자에게 팝업 / 승인·반려 → 요청자에게 팝업, 처리한 사람이 요청자에게 푸시
+  let reqSeen = false;
+  function watchReqs(prev, next) {
+    if (!S.me) return;
+    if (!reqSeen) { reqSeen = true; return; }
+    const before = new Map((prev || []).map(r => [r.id, r]));
+    const goPending = () => { S.view = null; S.tab = 'pending'; render(); };
+    next.forEach(r => {
+      const p = before.get(r.id);
+      const who = (S.emps[r.empId] || {}).name || '';
+      if (!p && r.status === 'pending' && r.empId !== S.me.id && canApprove(r)) {
+        inAppNotice(`${who}님의 ${reqKindLabel(r)}`, reqSummary(r), '보기', goPending);
+      }
+      if (p && p.status === 'pending' && (r.status === 'approved' || r.status === 'rejected')) {
+        const ok = r.status === 'approved';
+        const kind = reqKindLabel(r).replace(/ 요청$/, '');
+        if (r.empId === S.me.id && r.decidedBy !== S.me.name) {
+          inAppNotice(ok ? '결재가 승인됐어요' : '결재가 반려됐어요', `${kind} · ${reqSummary(r)}`, '보기', goPending);
+        }
+        if (r.decidedBy === S.me.name && r.empId !== S.me.id && Date.now() - (r.decidedAt || 0) < 120000 && window.sendPortalPush) {
+          const to = empEmails(S.emps[r.empId] || {});
+          if (to.length) window.sendPortalPush({
+            to, title: ok ? '결재가 승인됐어요' : '결재가 반려됐어요',
+            body: `${kind} · ${reqSummary(r)}${!ok && r.decisionNote ? ' · ' + r.decisionNote : ''}`,
+            link: '?tab=pending', tag: 'req-' + r.id
+          }).catch(() => {});
+        }
+      }
+    });
+  }
+
+  // 푸시 알림 켜기 (기기별 알림 주소는 pushTokens에 저장, 직원 id로 연결)
+  const VAPID = String(window.FCM_VAPID_KEY || '');
+  const pushReady = () => !!(VAPID && window.MAIL_WEBAPP_URL && firebase.messaging && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+  async function saveToken() {
+    const reg = await navigator.serviceWorker.ready;
+    const token = await firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('no token');
+    await db.doc('pushTokens/' + token).set({ empId: S.me ? S.me.id : '', updatedAt: Date.now() });
+    return token;
+  }
+  async function refreshPushToken() {
+    try { if (pushReady() && S.me && Notification.permission === 'granted') await saveToken(); } catch (e) { console.warn('push token', e); }
+    render();
+  }
+  window.enablePush = async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('알림이 꺼져 있어요. 폰 설정에서 이 앱의 알림을 허용해주세요.'); render(); return; }
+      await saveToken(); toast('이 기기에서 결재 알림을 받아요'); render();
+    } catch (e) { console.warn(e); toast('알림을 켜지 못했어요 (' + ((e && (e.code || e.message)) || '오류') + ')'); }
+  };
+  window.sendPortalPush = async ({ to, title, body, link, tag }) => {
+    if (!window.MAIL_WEBAPP_URL) return;
+    const idToken = await auth.currentUser.getIdToken();
+    const r = await fetch(window.MAIL_WEBAPP_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'push', idToken, to, title, body, link, tag }) });
+    return r.json();
+  };
+
+  // 화면 위 "알림 받기" 안내 + 맨 아래 알림 상태
+  const _render = render;
+  render = function () {
+    _render();
+    if (S.auth !== 'ready' || !S.me || !pushReady()) return;
+    const wrap = document.querySelector('.wrap'); if (!wrap) return;
+    const perm = Notification.permission;
+    let dismissed = false; try { dismissed = localStorage.getItem('ktm_push_dismiss') === '1'; } catch (e) {}
+    if (perm === 'default' && !dismissed && !wrap.querySelector('.push-banner')) {
+      const b = document.createElement('div'); b.className = 'push-banner';
+      b.innerHTML = `<span>이 기기에서 결재 알림 받기</span><span class="row"><button class="btn text small" data-pd>나중에</button><button class="btn primary small" data-pe>켜기</button></span>`;
+      const tabs = wrap.querySelector('.tabs'); tabs ? tabs.after(b) : wrap.prepend(b);
+      b.querySelector('[data-pe]').onclick = () => window.enablePush();
+      b.querySelector('[data-pd]').onclick = () => { try { localStorage.setItem('ktm_push_dismiss', '1'); } catch (e) {} b.remove(); render(); };
+    }
+    const foot = wrap.lastElementChild;
+    if (foot && /로그인:/.test(foot.textContent) && !foot.querySelector('[data-pstat]')) {
+      const sp = document.createElement('span'); sp.dataset.pstat = '1';
+      if (perm === 'granted') sp.textContent = ' · 알림 켜짐';
+      else if (perm === 'denied') sp.textContent = ' · 알림 꺼짐 (폰 설정에서 허용)';
+      else { sp.innerHTML = ' · <a href="#" style="color:inherit">알림 켜기</a>'; sp.querySelector('a').onclick = ev => { ev.preventDefault(); window.enablePush(); }; }
+      foot.appendChild(sp);
+    }
+  };
 
   /* ---------- 화면 ---------- */
   const errMsg = e => {
@@ -184,7 +307,7 @@
 
   window.renderNoLink = function () {
     $('#app').innerHTML = card(`<p class="muted">${h(S.user.email)}과(와) 연결된 직원 정보가 없어요.</p>
-      ${S.isOwner ? `<p class="small muted">관리자 계정이에요. 기존 데이터를 옮기려면 <a href="migrate.html">데이터 가져오기</a>로 가세요. 이미 옮겼다면 본인 직원 정보의 이메일이 이 주소와 같은지 확인하세요.</p>` : `<p class="small muted">실장에게 직원 정보의 이메일을 확인해달라고 요청하세요.</p>`}
+      ${S.isOwner ? `<p class="small muted">관리자 계정이에요. Firebase와 GitHub 관리용이라 근태 화면은 직원 계정으로 로그인해서 보세요.</p>` : `<p class="small muted">실장에게 직원 정보의 이메일을 확인해달라고 요청하세요.</p>`}
       <button class="btn text" id="a-out" style="margin-top:8px">로그아웃</button>`);
     $('#a-out').onclick = () => auth.signOut().then(() => location.reload());
   };
