@@ -12,5 +12,9 @@ window.FIREBASE_CONFIG = {
 /* ② 관리자(실장) 이메일 — firestore.rules 맨 위의 ownerEmail()과 똑같이 적으세요. */
 window.OWNER_EMAIL = "ktmgroupnyc@gmail.com";
 
+/* ③ 결재 알림 자동 메일: Google Apps Script 배포 후 받은 "웹 앱 URL"을 따옴표 안에 붙여넣으세요.
+ *    비워 두면 자동 발송 없이 "메일 초안 열기" 버튼만 나와요. */
+window.MAIL_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhUDfu28_d6HdY1H7Swf3XyFRuhVRPyvcbw2Igjp1re94rvxFxPPJnt3r5fivrHFcK/exec";
+
 /* Google 계정 로그인 버튼을 숨기려면 false로 바꾸세요. */
 window.ENABLE_GOOGLE_LOGIN = true;

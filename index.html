@@ -1496,14 +1496,14 @@ function showNotify(empId,r){
   const cp=m.querySelector('#cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(`받는 사람: ${toList.join(', ')}\n제목: ${subj}\n\n${body}`);toast('복사했어요')}catch(err){toast('복사하지 못했어요')}};
   if(!toList.length)return;
   (async()=>{const st=m.querySelector('#nt-st'),fb=m.querySelector('#nt-fb');
-    try{const mcp=null;if(!mcp)throw{code:'web'};
-      await mcp.callTool('Gmail','send_message',{to:toList,subject:(NOTIFY_TEST_TO?'[테스트] ':'')+subj,body,htmlBody});
+    try{if(!window.sendPortalMail)throw{code:'web'};
+      await window.sendPortalMail({to:toList,subject:(NOTIFY_TEST_TO?'[테스트] ':'')+subj,body,htmlBody});
       if(st)st.textContent=`메일을 보냈어요 · ${toList.join(', ')}`}
     catch(err){const c=err&&err.code;let msg=c==='web'?'아래 \'메일 초안 열기\' 버튼으로 승인자에게 메일을 보내주세요.':'메일 자동 발송에 실패했어요. 아래 버튼으로 보내주세요.';
-      if(c==='server_not_connected')msg='Gmail이 연결되어 있지 않아 자동 발송을 못 했어요. claude.ai 설정 → 커넥터에서 Gmail을 연결하거나, 아래 버튼으로 보내주세요.';
-      else if(c==='needs_reauth')msg='Gmail 로그인이 만료됐어요. claude.ai 설정 → 커넥터에서 Gmail을 다시 연결하거나, 아래 버튼으로 보내주세요.';
-      else if(c==='not_in_manifest'||c==='approval_required'||c==='consent_required'||c==='not_granted')msg='Gmail 사용이 허용되지 않아 자동 발송을 못 했어요. 아래 버튼으로 보내주세요.';
-      else if(c==='upstream_error'||c==='server_unavailable')msg='메일이 전송됐는지 확인할 수 없어요. 받은편지함을 확인하고, 안 왔으면 아래 버튼으로 보내주세요.';
+      if(c==='rate_limited')msg='짧은 시간에 메일을 너무 많이 보냈어요. 아래 버튼으로 보내주세요.';
+      else if(c==='quota')msg='오늘 보낼 수 있는 메일 수를 넘었어요. 아래 버튼으로 보내주세요.';
+      else if(c==='bad_recipient')msg='등록되지 않은 받는 사람이 있어서 자동 발송을 못 했어요. 아래 버튼으로 보내주세요.';
+      else if(c==='network')msg='메일이 전송됐는지 확인할 수 없어요. 받은편지함을 확인하고, 안 왔으면 아래 버튼으로 보내주세요.';
       if(st)st.textContent=msg;if(fb)fb.hidden=false}})();
 }
 
