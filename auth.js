@@ -8,6 +8,11 @@
   firebase.initializeApp(cfg);
   const auth = firebase.auth();
   auth.languageCode = 'ko';
+  // 한 번 로그인하면 로그아웃할 때까지 이 기기에서 계속 로그인 유지
+  try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); } catch (e) {}
+  const LAST_EM = 'ktm_last_email';
+  const rememberEmail = em => { try { localStorage.setItem(LAST_EM, em); } catch (e) {} };
+  const lastEmail = () => { try { return localStorage.getItem(LAST_EM) || ''; } catch (e) { return ''; } };
   const db = firebase.firestore();
   db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); // 오프라인·빠른 로딩용 (안 되면 그냥 넘어감)
 
@@ -35,6 +40,7 @@
     if (!u) { S.auth = 'signedOut'; render(); return; }
     if (!u.emailVerified) { S.auth = 'unverified'; render(); return; }
     const em = lower(u.email);
+    rememberEmail(em);
     S.isOwner = !!OWNER && em === OWNER;
     let mem = null;
     try { const d = await db.doc('members/' + em).get(); mem = d.exists ? d.data() : null; } catch (e) { console.warn('member check', e); }
@@ -285,6 +291,8 @@
         ${mode !== 'login' ? `<button class="btn text" data-mode="login">로그인으로 돌아가기</button>` : `<button class="btn text" data-mode="signup">처음이에요 (계정 만들기)</button><button class="btn text" data-mode="reset">비밀번호를 잊었어요</button>`}
       </div>`);
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.authMode = b.dataset.mode; renderAuth(); });
+    // 지난번에 쓴 이메일 미리 채우기
+    { const ei = $('#a-email'), le = lastEmail(); if (ei && le && !ei.value) { ei.value = le; const p = $('#a-pw'); if (p && mode === 'login') setTimeout(() => p.focus(), 50); } }
     const g = $('#a-google');
     if (g) g.onclick = async () => { msg(''); try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); } catch (e) { msg(errMsg(e)); } };
     $('#a-form').onsubmit = async ev => {
