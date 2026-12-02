@@ -1,6 +1,6 @@
 /* 오프라인에서도 앱 화면이 열리도록 앱 파일을 저장해 두는 서비스 워커.
  * 파일을 고쳐서 다시 올릴 때는 아래 VERSION 숫자를 하나 올리면 직원 폰에도 새 버전이 반영돼요. */
-const VERSION = 'ktm-v17';
+const VERSION = 'ktm-v18';
 const SHELL = ['./', 'index.html', 'auth.js', 'firebase-config.js', 'manifest.webmanifest',
   'fonts/freesentation-400.woff2', 'fonts/freesentation-500.woff2', 'fonts/freesentation-600.woff2',
   'icons/icon-192.png', 'icons/icon-512.png'];

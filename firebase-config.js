@@ -21,4 +21,4 @@ window.MAIL_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhUDfu28_d6Hd
 window.FCM_VAPID_KEY = "BCEKu4FOknHOiqshzE2LEAAAHqg8OssuqyNNYHrf1l6Uo5QVEdboKk-b7PjmZ7jALIJ4H_pOrn48nhCBxH6NgzA";
 
 /* Google 계정 로그인 버튼을 숨기려면 false로 바꾸세요. */
-window.ENABLE_GOOGLE_LOGIN = true;
+window.ENABLE_GOOGLE_LOGIN = false;

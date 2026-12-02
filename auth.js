@@ -307,7 +307,7 @@
           try { await auth.sendPasswordResetEmail(email, { url: location.href }); } catch (e2) {}
           msg('이미 가입된 이메일이에요 (PC에서 Google로 로그인한 적이 있으면 이렇게 떠요). ' + email + '으로 "비밀번호 만들기" 메일을 보냈어요. 메일의 링크로 비밀번호를 정한 뒤, 로그인 화면에서 이메일 + 그 비밀번호로 들어오세요. 기존 기록은 그대로 연결돼요.');
         } else if (mode === 'login' && /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c || '')) {
-          msg(errMsg(e) + ' PC에서 Google로만 로그인했었다면 아직 비밀번호가 없어요. 아래 버튼으로 비밀번호를 만드세요.');
+          msg(errMsg(e) + ' 예전에 Google 버튼으로만 로그인했었다면 아직 비밀번호가 없어요. 아래 버튼으로 비밀번호를 만드세요 (기록은 그대로예요).');
           const m = $('#amsg');
           if (m && !$('#a-mkpw')) {
             const b = document.createElement('button'); b.className = 'btn'; b.id = 'a-mkpw'; b.type = 'button'; b.style.cssText = 'width:100%;margin-top:8px';
