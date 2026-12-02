@@ -442,7 +442,28 @@ td.empty{padding:18px 12px}
   .ev,.ev span{font-size:9.5px!important;line-height:1.2!important}
   .ev{padding:1px 3px!important}
   .cal-clean{font-size:9px!important}
+  /* VISA·건강보험: 폰에서는 접어두기 */
+  .mfold .cap{cursor:pointer;margin-bottom:0}
+  .mfold.open .cap{margin-bottom:10px}
+  .mfold .mf-sum{display:inline;margin-left:8px;font-size:13px;color:var(--ink)}
+  .mfold.open .mf-sum{display:none}
+  .mfold .mf-r{display:flex;align-items:center;gap:8px}
+  .mfold .mf-chev{display:inline-block;color:var(--muted);font-size:12px;transition:transform .15s}
+  .mfold:not(.open) .mf-chev{transform:rotate(-90deg)}
+  .mfold:not(.open) .mfold-b{display:none}
+  /* 사용 내역 표 3개: 칸 시작점 맞추기 + 비고는 한 줄로 … */
+  .rec-sec .rec{width:100%}
+  .rec-sec .rec thead th:nth-child(2){width:23%}
+  .rec-sec .rec thead th:nth-child(3){width:19%}
+  .rec-sec .rec thead th:nth-child(4){width:26%}
+  .rec-sec .rec td.note-cell{width:100%;max-width:0;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+  .rec-sec .rec td.wrap-cell{word-break:keep-all;overflow-wrap:anywhere}
+  .rec-sec .addbtn{margin-left:auto!important}
+  .rec-sec .addbtn~.chev{margin-left:8px!important}
+  .rec-sec[data-wkkey$="|ot"] .rec thead th:nth-child(5){width:20%}
+  .rec-sec[data-wkkey$="|ot"] .rec td[style*="nowrap"]{white-space:normal!important;font-size:11px}
 }
+.mf-chev,.mf-sum{display:none}
 @media (max-width:380px){.rec.clk th,.rec.clk td{padding:6px 3px!important;font-size:11.5px!important}.rec.clk th{font-size:10.5px!important}}
 </style>
 </head>
@@ -513,13 +534,13 @@ function profileBlock(e){
       ${row('근속',e.hireDate?tenure(e.hireDate):'')}${isProb(e)?row('수습',probText(e)):''}${row(YEAR+' 연차',calc)}${row('전화',h(e.phone))}${row('이메일',emailsOf(e).map(h).join('<br>'))}${row('메모',h(e.note))}</table></div>
     <div style="display:grid;gap:14px;align-content:start"><div class="card"><div class="cap" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">근속 연차별 휴가 일수${tierSelect(e,t)}</div>${tierTable(t)}
       <div class="tier-note">${t?(t.override?`${TIERS[t.idx].l}로 지정돼 있어요.${t.nth?` (입사일 기준으로는 ${t.nth}년차)`:''}`:t.manual?`${TIERS[t.idx].l}에 해당해요. (입사일 미입력)`:`${YEAR}년 1월 1일 기준 ${t.nth}년차에 해당해요.`):'입사일이 없어 해당 구간을 표시할 수 없어요.'}</div></div>
-    <div class="cardrow">${(canVisa()||e.id===S.me.id)&&e.role!=='director'&&e.role!=='exec'?`<div class="card"><div class="cap" style="display:flex;justify-content:space-between;align-items:center">VISA${canVisa()||e.id===S.me.id?`<button class="del" data-visaall="${e.id}" title="수정">✎</button>`:''}</div><table class="kv"><tr><th>Status</th><td>${h(e.visaStatus||'')||'<span class="muted">미입력</span>'}</td></tr><tr><th>기간</th><td>${e.visaStart||e.visaExpiry?`${e.visaStart?h(e.visaStart):'?'} – ${e.visaExpiry?h(e.visaExpiry):'?'}${(()=>{const l=visaLeft(e);return l==null?'':l<0?' <span class="tag t-pto">만료됨</span>':l<=90?` <span class="tag t-prob">D-${l}</span>`:''})()}`:'<span class="muted">미입력</span>'}</td></tr>${e.gcType?`<tr><th>영주권</th><td>${h(e.gcType)}${e.gcStage?` · <b>${h(e.gcStage)}</b>`:' 진행 중'}</td></tr>`:''}<tr><th>비고</th><td style="white-space:pre-wrap">${e.visaNote?h(e.visaNote):'<span class="muted">—</span>'}</td></tr></table></div>`:''}${e.role!=='exec'&&(canVisa()||e.id===S.me.id)?`<div class="card"><div class="cap" style="display:flex;justify-content:space-between;align-items:center">건강보험${S.me.role==='director'||e.id===S.me.id?`<button class="del" data-insedit="${e.id}" title="수정">✎</button>`:''}</div>${insText(e)}</div>`:''}</div></div>
+    <div class="cardrow">${(canVisa()||e.id===S.me.id)&&e.role!=='director'&&e.role!=='exec'?`<div class="card mfold${S.mfold.has('visa')?' open':''}"><div class="cap" data-mfold="visa" style="display:flex;justify-content:space-between;align-items:center"><span>VISA<span class="mf-sum">${h(e.visaStatus||'')}${(()=>{const l=visaLeft(e);return l==null?'':l<0?' <span class="tag t-pto">만료됨</span>':l<=90?` <span class="tag t-prob">D-${l}</span>`:''})()}</span></span><span class="mf-r">${canVisa()||e.id===S.me.id?`<button class="del" data-visaall="${e.id}" title="수정">✎</button>`:''}<span class="mf-chev">▾</span></span></div><div class="mfold-b"><table class="kv"><tr><th>Status</th><td>${h(e.visaStatus||'')||'<span class="muted">미입력</span>'}</td></tr><tr><th>기간</th><td>${e.visaStart||e.visaExpiry?`${e.visaStart?h(e.visaStart):'?'} – ${e.visaExpiry?h(e.visaExpiry):'?'}${(()=>{const l=visaLeft(e);return l==null?'':l<0?' <span class="tag t-pto">만료됨</span>':l<=90?` <span class="tag t-prob">D-${l}</span>`:''})()}`:'<span class="muted">미입력</span>'}</td></tr>${e.gcType?`<tr><th>영주권</th><td>${h(e.gcType)}${e.gcStage?` · <b>${h(e.gcStage)}</b>`:' 진행 중'}</td></tr>`:''}<tr><th>비고</th><td style="white-space:pre-wrap">${e.visaNote?h(e.visaNote):'<span class="muted">—</span>'}</td></tr></table></div></div>`:''}${e.role!=='exec'&&(canVisa()||e.id===S.me.id)?`<div class="card mfold${S.mfold.has('ins')?' open':''}"><div class="cap" data-mfold="ins" style="display:flex;justify-content:space-between;align-items:center"><span>건강보험</span><span class="mf-r">${S.me.role==='director'||e.id===S.me.id?`<button class="del" data-insedit="${e.id}" title="수정">✎</button>`:''}<span class="mf-chev">▾</span></span></div><div class="mfold-b">${insText(e)}</div></div>`:''}</div></div>
   </div>`;
 }
 const ROLE={staff:'사원',lead:'팀장',director:'실장',exec:'임원'};
 const VAC_TABLE='0–1년차 5일 · 2년차 7일 · 3년차 9일 · 4–5년차 11일 · 6–7년차 13일 · 8–10년차 15일 · 11–13년차 17일 · 14–17년차 19일';
 
-const S={events:[],cfiles:[],db:null,emps:{},entries:[],reqs:[],clock:[],cnotes:{},week:{},openWk:new Set(),closedWk:new Set(),clockEmp:null,loaded:{e:0,n:0,r:0},me:null,tab:'mine',view:null,pin:'',noDb:false,readonly:false};
+const S={mfold:new Set(),events:[],cfiles:[],db:null,emps:{},entries:[],reqs:[],clock:[],cnotes:{},week:{},openWk:new Set(),closedWk:new Set(),clockEmp:null,loaded:{e:0,n:0,r:0},me:null,tab:'mine',view:null,pin:'',noDb:false,readonly:false};
 const $=s=>document.querySelector(s);
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n2=n=>String(Math.round((+n||0)*100)/100);
@@ -976,10 +997,10 @@ function recordTables(id){
   const sec=(k,title,sm,body)=>{const key=`${id}|${k}`;return `<details class="wk rec-sec" data-wkkey="${key}"${(k==='pto'||k==='vac')&&S.me.role==='director'?` data-drop="${k}"`:''} ${S.closedWk.has(key)?'':'open'}><summary><span class="wk-d">${title}</span>${sm}${(id===S.me.id||canDirectEdit(id))?`<button class="addbtn" data-add="${id}|${k==='ot'?'ot_earn':k}" title="기록 추가" aria-label="기록 추가">+</button>`:''}<span class="chev">▾</span></summary>${body}</details>`};
   
   return `${sec('pto','Hourly PTO 및 병가 사용 내역',sPto,tbl(pto,'<th>날짜</th><th>사용</th><th colspan="2" style="text-align:left">사유</th><th style="text-align:left">비고</th>'+cfH,
-      x=>{return `<td class="dcell">${fdwS(x.date)}</td><td class="neg">−${n2(x.amount)}시간</td><td class="wrap-cell" colspan="2" style="text-align:left">${h(x.reason)}${entryTools(x)}</td><td style="text-align:left">${h(x.note)}</td>${cfD(x.confirmedBy)}`},
+      x=>{return `<td class="dcell">${fdwS(x.date)}</td><td class="neg">−${n2(x.amount)}시간</td><td class="wrap-cell" colspan="2" style="text-align:left">${h(x.reason)}${entryTools(x)}</td><td class="note-cell" style="text-align:left" title="${h(x.note)}">${h(x.note)}</td>${cfD(x.confirmedBy)}`},
       sPto))}
     ${sec('vac','연차 휴가 사용 내역',sVac,tbl(vac,'<th>날짜</th><th>사용</th><th colspan="2" style="text-align:left">사유</th><th style="text-align:left">비고</th>'+cfH,
-      x=>{return `<td class="dcell">${fdwS(x.date)}</td><td class="neg">−${vacFmt(x.amount)}</td><td class="wrap-cell" colspan="2" style="text-align:left">${h(x.reason)}${entryTools(x)}</td><td style="text-align:left">${h(x.note)}</td>${cfD(x.confirmedBy)}`},
+      x=>{return `<td class="dcell">${fdwS(x.date)}</td><td class="neg">−${vacFmt(x.amount)}</td><td class="wrap-cell" colspan="2" style="text-align:left">${h(x.reason)}${entryTools(x)}</td><td class="note-cell" style="text-align:left" title="${h(x.note)}">${h(x.note)}</td>${cfD(x.confirmedBy)}`},
       sVac))}
     ${noOtYear(id)&&!ot.length?'':sec('ot','오버타임 기록',sOt,tbl(ot,'<th>날짜</th><th>구분</th><th style="text-align:left">내용</th><th style="text-align:left">시간대</th><th>적립/사용</th>'+cfH,
       x=>{const use=x.type==='ot_use';r3+=use?-x.amount:+x.amount;return `<td class="dcell">${fdwS(x.date)}</td><td>${use?'사용/정산':h(x.category)}</td><td class="wrap-cell" style="text-align:left">${h(use?x.note:x.reason)}${entryTools(x)}</td><td style="text-align:left;white-space:nowrap">${x.start?fmtT(x.start)+'-'+fmtT(x.end):''}</td><td class="${use?'neg':'pos'}">${use?'−':'+'}${n2(x.amount)}</td>${cfD(x.confirmedBy)}`},
@@ -1664,6 +1685,8 @@ function openSelf(id){
   };
 }
 
+/* VISA·건강보험 카드 접기/펼치기 (폰) */
+document.addEventListener('click',ev=>{const c=ev.target.closest('[data-mfold]');if(!c||ev.target.closest('button'))return;const k=c.dataset.mfold,card=c.closest('.mfold');S.mfold.has(k)?S.mfold.delete(k):S.mfold.add(k);if(card)card.classList.toggle('open',S.mfold.has(k))});
 /* ---------- boot: auth.js 가 담당 ---------- */
 </script>
 <style id="dp-css">
