@@ -741,6 +741,8 @@ function reqCard(r,{own,approver,who}={}){
   if(approver)right=`<div class="row"><button class="btn ok" data-approve="${r.id}">승인</button></div>`;
   else if(who&&(r.status==='approved'||r.status==='rejected')&&r.decidedBy)right='';
   else if(own&&r.status==='pending')right=`<div class="row"><span class="st pending">대기</span><button class="btn small" data-cancel="${r.id}" title="승인 전까지 취소할 수 있어요">요청 취소</button></div>`;
+  // 실장: 다른 직원의 대기 요청도 ×로 지울 수 있음
+  if(!own&&r.status==='pending'&&S.me&&(S.me.role==='director'||S.isOwner))right=right.replace(/(<\/div>)?$/,m=>`<button class="del rq-x" data-rqx="${r.id}" title="이 요청 지우기" aria-label="요청 지우기">×</button>`+m);
   let after='';
   if(approver){const b=bal(r.empId);
     if(r.type==='pto')after=`승인 시 PTO 잔여 ${n2(b.ptoLeft)} → ${n2(b.ptoLeft-r.amount)}시간`;
@@ -1255,6 +1257,9 @@ function wireApp(){
   on('[data-approve]',b=>approve(b.dataset.approve,b));
   on('[data-reject]',b=>openReject(b.dataset.reject));
   on('[data-void]',async b=>{const r=S.reqs.find(x=>x.id===b.dataset.void);if(!r)return;const e=S.emps[r.empId]||{};if(!(await askConfirm(`${e.name||''} · ${reqKindLabel(r)}을 무효 처리할까요?`,'무효 처리','승인 대기에서 빠지고 기록에는 남지 않아요.')))return;await guard(()=>S.db.doc('requests/'+r.id).update({status:'void',decidedBy:S.me.name,decidedAt:Date.now()}),'무효 처리했어요')});
+  on('[data-rqx]',async b=>{const r=S.reqs.find(x=>x.id===b.dataset.rqx);if(!r)return;const who=(S.emps[r.empId]||{}).name||'';
+    if(!(await askConfirm(`${who}님의 ${reqKindLabel(r)}을 지울까요? 승인 대기 목록에서 사라져요.`,'지우기')))return;
+    await guard(()=>S.db.doc('requests/'+r.id).update({status:'canceled',decidedAt:Date.now(),decidedBy:S.me.name,decisionNote:'실장 삭제'}))});
   on('[data-cancel]',async b=>{if(!(await askConfirm('이 요청을 취소할까요?','요청 취소')))return;await guard(()=>S.db.doc('requests/'+b.dataset.cancel).update({status:'canceled',decidedAt:Date.now()}))});
   on('#imp',()=>openImport());
   on('[data-goclock]',b=>{S.clockEmp=b.dataset.goclock;S.tab='clock';S.view=null;render();window.scrollTo(0,0)});
