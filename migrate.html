@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>KTM Portal · 데이터 가져오기</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+  body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#EEF1F3;color:#16202A;margin:0;padding:24px}
+  main{max-width:640px;margin:0 auto;background:#fff;border-radius:16px;padding:24px 24px 28px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:24px 0 8px}
+  .muted{color:#5B6875} .small{font-size:13px}
+  input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid #D5DBE1;border-radius:10px;margin:4px 0 10px}
+  button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid #D5DBE1;background:#fff;cursor:pointer}
+  button.primary{background:#2B50D8;color:#fff;border-color:#2B50D8} button:disabled{opacity:.5;cursor:default}
+  .box{border:1px solid #D5DBE1;border-radius:12px;padding:14px;margin:10px 0}
+  .ok{color:#1E7F55} .bad{color:#B9411A} pre{white-space:pre-wrap;font-size:12px;background:#F5F7F9;padding:10px;border-radius:8px;max-height:240px;overflow:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px} td{padding:4px 0;border-bottom:1px solid #EEF1F3} td:last-child{text-align:right}
+</style>
+</head>
+<body>
+<main>
+  <h1>Artifact 데이터로 덮어쓰기</h1>
+  <p class="muted small">Claude Artifact에서 내보낸 JSON 파일로 웹사이트 데이터(직원·연차·PTO·오버타임·출퇴근·캘린더·결재 요청)를 통째로 바꿉니다. 웹사이트에만 있던 기록은 지워져요. 시작하면 <b>현재 웹사이트 데이터 백업 파일이 먼저 자동으로 다운로드</b>돼요. 디자인·기능·푸시 알림 등록은 그대로예요. 관리자 계정만 쓸 수 있어요.</p>
+
+  <section id="s-login" class="box" hidden>
+    <b>1. 관리자 계정으로 로그인</b>
+    <p class="small muted">아직 계정이 없으면 먼저 포털 첫 화면에서 "처음이에요 (계정 만들기)"로 가입하고 이메일 인증을 끝내세요.</p>
+    <input id="em" type="email" placeholder="관리자 이메일" autocomplete="username">
+    <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password">
+    <button class="primary" id="login">로그인</button>
+    <p class="small bad" id="lmsg"></p>
+  </section>
+
+  <section id="s-main" hidden>
+    <p class="small">로그인: <b id="who"></b> · <a href="#" id="out">로그아웃</a></p>
+    <div class="box">
+      <b>2. 내보낸 파일 선택</b>
+      <p class="small muted">기존 포털(Claude)에서 실장 계정으로 들어가 화면 맨 아래 "Firebase 이전용 데이터 내보내기"로 받은 파일이에요. 파일이 없으면 복사한 내용을 아래 칸에 붙여넣어도 돼요.</p>
+      <input type="file" id="file" accept=".json,application/json">
+      <textarea id="paste" rows="4" placeholder="또는 여기에 붙여넣기"></textarea>
+      <button id="read">내용 확인</button>
+      <div id="preview"></div>
+    </div>
+    <div class="box">
+      <b>3. Firebase에 저장</b>
+      <p class="small muted">직원 PIN은 더 이상 쓰지 않아서 옮기지 않아요. 직원 이메일로 로그인 허용 목록도 함께 만들어요.</p>
+      <button class="primary" id="go" disabled>가져오기 시작</button>
+      <p id="st" class="small"></p>
+      <pre id="log" hidden></pre>
+    </div>
+  </section>
+  <p class="small"><a href="./">← 포털로 돌아가기</a></p>
+</main>
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const COLS=['employees','entries','timeclock','clockfiles','settings','events','clocknotes','requests'];
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg||/여기에/.test(cfg.apiKey)){document.querySelector('main').innerHTML='<h1>firebase-config.js를 먼저 채워주세요</h1>';return}
+  firebase.initializeApp(cfg);
+  const auth=firebase.auth(),db=firebase.firestore();
+  const OWNER=String(window.OWNER_EMAIL||'').trim().toLowerCase();
+  let data=null;
+  const log=t=>{const l=$('#log');l.hidden=false;l.textContent+=t+'\n';l.scrollTop=l.scrollHeight};
+  const lower=x=>String(x||'').trim().toLowerCase();
+
+  auth.onAuthStateChanged(u=>{
+    $('#s-login').hidden=!!u;$('#s-main').hidden=!u;
+    if(u){$('#who').textContent=u.email+(u.emailVerified?'':' (이메일 인증 전)');
+      if(lower(u.email)!==OWNER){$('#st').innerHTML='<span class="bad">이 계정은 관리자(OWNER_EMAIL)가 아니에요. firebase-config.js와 보안 규칙의 이메일을 확인하세요.</span>'}
+      else if(!u.emailVerified){$('#st').innerHTML='<span class="bad">이메일 인증을 먼저 끝내주세요 (포털 첫 화면에서 인증 메일 다시 보내기 가능).</span>'}}
+  });
+  $('#login').onclick=async()=>{$('#lmsg').textContent='';try{await auth.signInWithEmailAndPassword(lower($('#em').value),$('#pw').value)}catch(e){$('#lmsg').textContent='로그인 실패: '+(e.code||e.message)}};
+  $('#out').onclick=e=>{e.preventDefault();auth.signOut()};
+
+  $('#read').onclick=async()=>{
+    const f=$('#file').files[0];let txt=$('#paste').value.trim();
+    if(f)txt=await f.text();
+    try{data=JSON.parse(txt)}catch(e){$('#preview').innerHTML='<p class="bad small">JSON을 읽을 수 없어요. 파일이 맞는지 확인하세요.</p>';return}
+    if(!data||!data.collections){$('#preview').innerHTML='<p class="bad small">내보내기 형식이 아니에요.</p>';data=null;return}
+    const rows=COLS.map(c=>`<tr><td>${c}</td><td>${(data.collections[c]||[]).length}개</td></tr>`).join('');
+    const emps=data.collections.employees||[];
+    const noMail=emps.filter(d=>d.data&&d.data.active!==false&&!((d.data.emails||[]).length||d.data.email)).map(d=>d.data.name);
+    const ownerEmp=emps.find(d=>[...(d.data.emails||[]),d.data.email||''].map(lower).includes(OWNER));
+    $('#preview').innerHTML=`<table>${rows}</table><p class="small muted">내보낸 시각: ${data.exportedAt||'-'}</p>`+
+      (noMail.length?`<p class="small bad">이메일이 없는 직원 ${noMail.length}명: ${noMail.join(', ')}<br>이 직원들은 로그인할 수 없어요. 가져온 뒤 포털에서 실장 계정으로 이메일을 넣어주세요.</p>`:'<p class="small ok">모든 활성 직원에게 이메일이 있어요.</p>')+
+      (ownerEmp?`<p class="small ok">관리자 이메일이 ${ownerEmp.data.name}님과 연결돼요.</p>`:`<p class="small bad">관리자 이메일(${OWNER})을 가진 직원이 없어요. 가져온 뒤 포털에서 본인을 못 찾으면, 본인 직원 정보에 이 이메일을 넣어야 해요.</p>`);
+    $('#go').disabled=false;
+  };
+
+  $('#go').onclick=async()=>{
+    if(!data)return;const u=auth.currentUser;
+    if(!u||lower(u.email)!==OWNER||!u.emailVerified){$('#st').textContent='관리자 계정으로 로그인(이메일 인증 완료)해야 해요.';return}
+    $('#go').disabled=true;$('#log').textContent='';let ok=0,fail=0,del=0;
+    // 0) 지금 웹사이트 데이터 백업 (되돌릴 때 이 파일을 다시 넣으면 돼요)
+    const cur={};const backup={exportedAt:new Date().toISOString(),source:'website-backup',collections:{}};
+    try{
+      for(const c of COLS){$('#st').textContent=`백업 중… ${c}`;const s=await db.collection(c).get();cur[c]=new Set(s.docs.map(d=>d.id));backup.collections[c]=s.docs.map(d=>({id:d.id,data:d.data()}))}
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
+      a.download='ktm-website-backup-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();
+      log('백업 파일 다운로드: '+a.download);
+    }catch(e){$('#st').innerHTML='<span class="bad">백업에 실패해서 멈췄어요: '+(e.code||e.message)+'</span>';$('#go').disabled=false;return}
+    const clean=(c,d)=>{const x={...d};if(c==='employees'){delete x.pin;
+      const ems=[...new Set([...(x.emails||[]),x.email||''].map(lower).filter(Boolean))];if(ems.length){x.emails=ems;x.email=ems[0]}}return x};
+    for(const c of COLS){
+      const docs=(data.collections[c]||[]).filter(d=>d&&d.id&&!String(d.id).includes('/'));
+      $('#st').textContent=`${c} 저장 중… (${docs.length}개)`;
+      for(let i=0;i<docs.length;i+=400){
+        const part=docs.slice(i,i+400);const b=db.batch();
+        part.forEach(d=>b.set(db.collection(c).doc(String(d.id)),clean(c,d.data||{})));
+        try{await b.commit();ok+=part.length}
+        catch(e){ // 묶음 저장 실패 시 하나씩 다시 시도해서 문제 문서만 골라냄
+          for(const d of part){try{await db.collection(c).doc(String(d.id)).set(clean(c,d.data||{}));ok++}catch(e2){fail++;log(`실패 ${c}/${d.id}: ${e2.code||e2.message}`)}}
+        }
+      }
+      // 파일에 없는(웹사이트에만 있던) 문서 지우기
+      const keep=new Set(docs.map(d=>String(d.id)));
+      const gone=[...(cur[c]||[])].filter(id=>!keep.has(id));
+      for(let i=0;i<gone.length;i+=400){const b=db.batch();gone.slice(i,i+400).forEach(id=>b.delete(db.collection(c).doc(id)));try{await b.commit();del+=Math.min(400,gone.length-i)}catch(e){fail++;log(`삭제 실패 ${c}: ${e.code||e.message}`)}}
+      log(`${c}: ${docs.length}개 저장, ${gone.length}개 삭제`);
+    }
+    // 로그인 허용 목록(members) 만들기
+    $('#st').textContent='로그인 허용 목록 만드는 중…';
+    const b=db.batch();let n=0;
+    (data.collections.employees||[]).forEach(d=>{const e=clean('employees',d.data||{});(e.emails||[]).forEach(em=>{b.set(db.doc('members/'+em),{empId:d.id,role:e.role||'staff',active:e.active!==false,name:e.name||'',updatedAt:Date.now()});n++})});
+    try{if(n)await b.commit();log(`로그인 허용 이메일 ${n}개 등록`)}catch(e){fail++;log('로그인 허용 목록 실패: '+(e.code||e.message))}
+    $('#st').innerHTML=fail?`<span class="bad">완료 · 성공 ${ok}개, 실패 ${fail}개 — 아래 기록을 캡처해서 확인하세요.</span>`:`<span class="ok">완료! ${ok}개 저장, ${del}개 삭제. 내보낸 JSON 파일은 지워주세요 (백업 파일은 안전한 곳에 보관).</span> <a href="./">포털 열기 →</a>`;
+    $('#go').disabled=false;
+  };
+})();
+</script>
+</body>
+</html>
