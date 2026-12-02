@@ -300,7 +300,23 @@
           const c = await auth.createUserWithEmailAndPassword(email, pw);
           await c.user.sendEmailVerification({ url: location.href });
         } else await auth.signInWithEmailAndPassword(email, pw);
-      } catch (e) { msg(e && e.code === 'x' ? e.message : errMsg(e)); }
+      } catch (e) {
+        const c = e && e.code;
+        if (mode === 'signup' && c === 'auth/email-already-in-use') {
+          // PC에서 Google로 먼저 가입한 사람: 같은 계정에 비밀번호를 만들 수 있게 메일을 바로 보내줌
+          try { await auth.sendPasswordResetEmail(email, { url: location.href }); } catch (e2) {}
+          msg('이미 가입된 이메일이에요 (PC에서 Google로 로그인한 적이 있으면 이렇게 떠요). ' + email + '으로 "비밀번호 만들기" 메일을 보냈어요. 메일의 링크로 비밀번호를 정한 뒤, 로그인 화면에서 이메일 + 그 비밀번호로 들어오세요. 기존 기록은 그대로 연결돼요.');
+        } else if (mode === 'login' && /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c || '')) {
+          msg(errMsg(e) + ' PC에서 Google로만 로그인했었다면 아직 비밀번호가 없어요. 아래 버튼으로 비밀번호를 만드세요.');
+          const m = $('#amsg');
+          if (m && !$('#a-mkpw')) {
+            const b = document.createElement('button'); b.className = 'btn'; b.id = 'a-mkpw'; b.type = 'button'; b.style.cssText = 'width:100%;margin-top:8px';
+            b.textContent = '비밀번호 만들기 메일 받기';
+            b.onclick = async () => { try { await auth.sendPasswordResetEmail(email, { url: location.href }); msg(email + '으로 메일을 보냈어요. 링크로 비밀번호를 정한 뒤 다시 로그인하세요.'); b.remove(); } catch (e3) { msg(errMsg(e3)); } };
+            m.after(b);
+          }
+        } else msg(c === 'x' ? e.message : errMsg(e));
+      }
       busy(btn, false);
     };
   };
