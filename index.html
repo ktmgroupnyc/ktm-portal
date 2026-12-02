@@ -601,6 +601,11 @@ const pendingForMe=()=>{const skip=otQueueSkip();return S.reqs.filter(r=>r.statu
 
 /* ---------- render ---------- */
 function render(){
+  try{_render()}catch(e){console.error(e);const app=$('#app');if(app)app.innerHTML=`<div class="center"><div style="max-width:560px;text-align:left"><h2>화면을 그리는 중 오류가 났어요</h2><p class="muted">이 화면을 캡처해서 관리자에게 보내주세요.</p><pre style="white-space:pre-wrap;font-size:12px;background:#f4f4f4;padding:10px;border-radius:8px">${h(String(e&&e.stack||e)).slice(0,1500)}</pre><button class="btn" onclick="location.reload()">다시 시도</button></div></div>`}
+}
+/* 20초 넘게 '불러오는 중'이면 안내 표시 */
+setTimeout(()=>{if(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r)){const app=$('#app');if(app)app.innerHTML=`<div class="center"><div><h2>데이터가 오지 않아요</h2><p class="muted">인터넷 연결을 확인하고 다시 시도해주세요. 계속 안 되면 관리자에게 알려주세요.<br>(받은 데이터: 직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'})</p><button class="btn" onclick="location.reload()">다시 시도</button></div></div>`}},20000);
+function _render(){
   const app=$('#app');
   if(S.noDb){app.innerHTML=`<div class="center"><div><h2>데이터에 연결할 수 없어요</h2><p class="muted">인터넷 연결과 firebase-config.js 설정을 확인해주세요.</p></div></div>`;return}
   if(S.auth!=='ready'){renderAuth();return}
