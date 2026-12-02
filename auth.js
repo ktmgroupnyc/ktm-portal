@@ -14,6 +14,12 @@
   const OWNER = String(window.OWNER_EMAIL || '').trim().toLowerCase();
   const lower = x => String(x || '').trim().toLowerCase();
   const empEmails = e => [...new Set(emailsOf(e).map(lower).filter(Boolean))];
+  // 카카오톡·인스타그램 등 앱 안의 브라우저: Google 로그인이 막혀서 버튼을 숨기고 외부 브라우저로 안내
+  const inAppUA = /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|everytimeApp|; wv\)/i;
+  const isInApp = () => inAppUA.test(navigator.userAgent);
+  const isKakao = () => /KAKAOTALK/i.test(navigator.userAgent);
+  // 아이폰·아이패드(사파리·크롬 모두)는 다른 사이트 저장소를 막아서, GitHub Pages에서는 Google 로그인이 실패함
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const isIOSStandalone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && (navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 
   S.db = db;
@@ -140,9 +146,10 @@
 
     // 로그인 / 가입 / 비밀번호 재설정
     const mode = S.authMode;
-    const google = !isIOSStandalone() && window.ENABLE_GOOGLE_LOGIN !== false;
+    const google = !isIOS() && !isInApp() && window.ENABLE_GOOGLE_LOGIN !== false;
     const title = mode === 'signup' ? '처음 사용하시나요? 회사 이메일로 계정을 만드세요.' : mode === 'reset' ? '비밀번호 재설정 메일을 보내드려요.' : '회사 이메일로 로그인하세요.';
-    app.innerHTML = card(`<p class="muted">${title}</p>
+    const inAppTip = isInApp() ? `<div class="notice" style="text-align:left;margin-bottom:14px"><div class="notice-h">앱 안의 브라우저로 열려 있어요</div><div class="small">여기서는 이메일로 로그인하세요. 홈 화면에 설치하려면 ${isKakao() ? '아래 버튼으로' : '오른쪽 위 메뉴 → "다른 브라우저로 열기"로'} Safari·Chrome에서 열어주세요.</div>${isKakao() ? `<a class="btn" style="margin-top:10px;display:inline-block;text-decoration:none;color:inherit" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">Safari·Chrome으로 열기</a>` : ''}</div>` : '';
+    app.innerHTML = card(`${inAppTip}<p class="muted">${title}</p>
       <form id="a-form" style="text-align:left" novalidate>
         <div class="f"><label>이메일</label><input id="a-email" type="email" autocomplete="username" inputmode="email" required></div>
         ${mode !== 'reset' ? `<div class="f"><label>비밀번호${mode === 'signup' ? ' (6자 이상)' : ''}</label><input id="a-pw" type="password" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" required></div>` : ''}
