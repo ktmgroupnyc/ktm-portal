@@ -310,7 +310,7 @@
 
     if (S.auth === 'notMember') {
       app.innerHTML = card(`<p class="muted">${h(S.user.email)}은(는) 포털에 등록된 직원 이메일이 아니에요.</p>
-        <p class="small muted">관리자 김주은에게 직원 정보의 이메일에 이 주소를 넣어달라고 요청하세요. 등록 후 관리자가 포털에 한 번 접속하면 로그인할 수 있어요.</p>
+        <p class="small muted">관리자에게 직원 정보의 이메일에 이 주소를 넣어달라고 요청하세요. 등록 후 관리자가 포털에 한 번 접속하면 로그인할 수 있어요.</p>
         <button class="btn" id="a-retry" style="width:100%;margin-top:8px">다시 확인</button>
         <button class="btn text" id="a-out" style="margin-top:6px">다른 계정으로 로그인</button>`);
       $('#a-retry').onclick = () => location.reload();
@@ -376,7 +376,7 @@
 
   window.renderNoLink = function () {
     $('#app').innerHTML = card(`<p class="muted">${h(S.user.email)}과(와) 연결된 직원 정보가 없어요.</p>
-      ${S.isOwner ? `<p class="small muted">관리자 계정이에요. Firebase와 GitHub 관리용이라 근태 화면은 직원 계정으로 로그인해서 보세요.</p>` : `<p class="small muted">관리자 김주은에게 직원 정보의 이메일을 확인해달라고 요청하세요.</p>`}
+      ${S.isOwner ? `<p class="small muted">관리자 계정이에요. Firebase와 GitHub 관리용이라 근태 화면은 직원 계정으로 로그인해서 보세요.</p>` : `<p class="small muted">관리자에게 직원 정보의 이메일을 확인해달라고 요청하세요.</p>`}
       <button class="btn text" id="a-out" style="margin-top:8px">로그아웃</button>`);
     $('#a-out').onclick = () => auth.signOut().then(() => location.reload());
   };
