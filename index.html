@@ -588,8 +588,16 @@ function canSee(empId){
   const me=S.me;if(!me)return false;if(S.isPA)return true;if(me.role==='director'||me.role==='exec'||empId===me.id)return true;
   const e=S.emps[empId];return me.role==='lead'&&e&&e.team===me.team;
 }
+/* 이 요청의 결재 메일을 받는 사람인지 (팀별 NOTIFY_MAP 기준, 연차·PTO만 받는 사람은 그 종류만) */
+/* 팀 결재 메일 명단(NOTIFY_MAP)에 들어 있는 사람인지 — 사원 역할이어도 승인 대기 화면을 씀 */
+function isMailMgr(){const me=S.me;if(!me)return false;const mine=(me.emails||[]).concat(me.email||[]).map(x=>String(x).toLowerCase());return Object.values(NOTIFY_MAP).some(l=>l.some(([,m])=>mine.includes(m)))}
+function mailApprover(r){const me=S.me,e=S.emps[r.empId];if(!me||!e)return false;
+  const mine=(me.emails||[]).concat(me.email||[]).map(x=>String(x).toLowerCase());
+  const t=r.type==='mod'?r.entryType:r.type;
+  return (NOTIFY_MAP[e.team]||[]).some(([,m])=>mine.includes(m)&&!(NOTIFY_ONLY[m]&&!NOTIFY_ONLY[m].includes(t)))}
 function canApprove(r){
   const me=S.me,e=S.emps[r.empId];if(!me||!e)return false;
+  if(r.empId!==me.id&&mailApprover(r))return true; /* 결재 메일을 받는 팀 담당자(대리 등)도 승인 가능 */
   if(isOtReq(r))return me.role==='director'; /* 오버타임 요청(적립·사용·날짜 변경)은 박영지 실장만 승인 */
   const ap=approvers(r.empId);
   if(!ap.length)return me.role==='director';
@@ -605,7 +613,7 @@ function render(){
 }
 /* 15초 넘게 '불러오는 중'이면 어디서 멈췄는지 안내 + 저장된 캐시 지우기 버튼 */
 window.ktmReset=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('ktm_cache_')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{const rs=await navigator.serviceWorker?.getRegistrations?.();for(const r of rs||[])await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}try{const dbs=indexedDB.databases?await indexedDB.databases():[];for(const d of dbs)if(/firestore/i.test(d.name||''))indexedDB.deleteDatabase(d.name)}catch(e){}location.reload()};
-setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v33</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
+setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v35</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
 function _render(){
   const app=$('#app');
   if(S.noDb){app.innerHTML=`<div class="center"><div><h2>데이터에 연결할 수 없어요</h2><p class="muted">인터넷 연결과 firebase-config.js 설정을 확인해주세요.</p></div></div>`;return}
@@ -641,7 +649,7 @@ function renderApp(){
   try{if(navigator.setAppBadge){pc?navigator.setAppBadge(pc).catch(()=>{}):navigator.clearAppBadge().catch(()=>{})}}catch(e){}
   const tabs=[['mine','내 기록'],['clock','출퇴근<span class="hide-m"> 기록</span>']];
   if(me.role!=='staff')tabs.push(['pending',`승인<span class="hide-m"> 대기</span>${pc?`<span class="badge">${pc}</span>`:''}`]);
-  else{const mp=S.reqs.filter(r=>r.status==='pending'&&r.empId===me.id).length;tabs.push(['pending',`승인<span class="hide-m"> 대기</span>${mp?`<span class="badge">${mp}</span>`:''}`])}
+  else{const mp=(isMailMgr()?pc:0)||S.reqs.filter(r=>r.status==='pending'&&r.empId===me.id).length;tabs.push(['pending',`승인<span class="hide-m"> 대기</span>${mp?`<span class="badge">${mp}</span>`:''}`])}
   if(me.role==='lead')tabs.push(['team','팀원']);
   if(me.role==='director')tabs.push(['team','<span class="hide-m">전체 </span>직원']);
   if(me.role==='exec')tabs.push(['team','<span class="hide-m">전체 </span>직원']);
@@ -1027,7 +1035,7 @@ function pendingView(){
   const list=pendingForMe().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const skipOt=otQueueSkip();const done=S.reqs.filter(r=>(r.status==='approved'||r.status==='rejected')&&!(skipOt&&isOtReq(r))&&(S.me.role==='director'||r.decidedBy===S.me.name||canApprove(r))).sort((a,b)=>(b.decidedAt||0)-(a.decidedAt||0));const dCut=Date.now()-30*864e5,dRecent=r=>(r.decidedAt||0)>=dCut;const dTop=done.filter(dRecent),dRest=done.filter(r=>!dRecent(r));
   const lid=new Set(list.map(r=>r.id));const mine=S.reqs.filter(r=>r.status==='pending'&&r.empId===S.me.id&&!lid.has(r.id)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  if(S.me.role==='staff')return `<section><h2>내가 보낸 요청 · 대기 중 ${mine.length}건</h2>${mine.length?`<div class="reqs">${mine.map(r=>reqCard(r,{own:true})).join('')}</div>`:`<div class="tbl-wrap"><div class="empty">승인 대기 중인 요청이 없어요.</div></div>`}</section>`;
+  if(S.me.role==='staff'&&!isMailMgr())return `<section><h2>내가 보낸 요청 · 대기 중 ${mine.length}건</h2>${mine.length?`<div class="reqs">${mine.map(r=>reqCard(r,{own:true})).join('')}</div>`:`<div class="tbl-wrap"><div class="empty">승인 대기 중인 요청이 없어요.</div></div>`}</section>`;
   const isPhone=matchMedia('(max-width:640px)').matches;
   // 폰: 팀별 칸 대신 최신순 한 줄 목록
   const pqDir=!isPhone&&(S.me.role==='director'||/박영지/.test((S.me.name||'').replace(/\s/g,'')));
