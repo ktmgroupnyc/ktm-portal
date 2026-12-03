@@ -45,7 +45,10 @@
     rememberEmail(em);
     S.isOwner = !!OWNER && em === OWNER;
     let mem = null;
-    try { const d = await db.doc('members/' + em).get(); mem = d.exists ? d.data() : null; } catch (e) { console.warn('member check', e); }
+    let memErr = null;
+    try { const d = await db.doc('members/' + em).get(); mem = d.exists ? d.data() : null; } catch (e) { memErr = e; console.warn('member check', e); }
+    // 서버 문제(사용량 초과·연결 끊김 등)로 확인을 못 한 경우는 '등록 안 된 이메일'이 아니라 다시 시도 안내
+    if (memErr && !S.isOwner && memErr.code !== 'permission-denied') { S.auth = 'serverErr'; S.authErr = memErr.code || ''; render(); return; }
     if (!S.isOwner && !(mem && mem.active !== false)) { S.auth = 'notMember'; render(); return; }
     S.member = mem; S.canWrite = true; S.auth = 'ready';
     render();
@@ -88,7 +91,7 @@
     on(db.collection('employees'), s => {
       S.emps = {}; s.docs.forEach(d => { S.emps[d.id] = { id: d.id, ...d.data() }; });
       if (!S.me) { const mine = Object.values(S.emps).find(e => e.active !== false && empEmails(e).includes(em)); if (mine) { S.me = mine; S.tab = 'mine'; const qt = new URLSearchParams(location.search).get('tab'); if (qt) { S.tab = qt; history.replaceState(null, '', location.pathname); } setTimeout(refreshPushToken, 1500); } }
-      S.loaded.e = 1; if (S.onMe) S.onMe(S.me); render(); autoApproveRun(); scheduleSync();
+      S.loaded.e = 1; S.empsOk = true; if (S.onMe) S.onMe(S.me); render(); autoApproveRun(); scheduleSync();
     }, e => { S.loaded.e = 1; denied(e); render(); });
     on(db.collection('entries'), s => { S.entries = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded.n = 1; render(); autoApproveRun(); }, e => { S.loaded.n = 1; render(); });
     on(db.collection('requests'), s => { const prev = S.reqs; S.reqs = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded.r = 1; render(); autoApproveRun(); try { watchReqs(prev, S.reqs); } catch (e) { console.warn(e); } }, e => { S.loaded.r = 1; render(); });
@@ -119,7 +122,7 @@
   let memDocs = null, syncT = null;
   function scheduleSync() { clearTimeout(syncT); syncT = setTimeout(syncMembers, 1500); }
   async function syncMembers() {
-    if (!memDocs || !S.loaded.e) return;
+    if (!memDocs || !S.loaded.e || !S.empsOk || !Object.keys(S.emps || {}).length) return; // 직원 목록을 제대로 못 받았으면 절대 동기화하지 않음
     if (!(S.isOwner || (S.me && S.me.role === 'director'))) return;
     const want = {};
     Object.values(S.emps).forEach(e => empEmails(e).forEach(x => {
@@ -130,7 +133,10 @@
       const c = memDocs[k];
       if (!c || c.empId !== v.empId || c.role !== v.role || c.active !== v.active || c.name !== v.name) { batch.set(db.doc('members/' + k), { ...v, updatedAt: Date.now() }); n++; }
     }
-    for (const k of Object.keys(memDocs)) if (!want[k]) { batch.delete(db.doc('members/' + k)); n++; }
+    const gone = Object.keys(memDocs).filter(k => !want[k]);
+    // 안전장치: 한 번에 많이(3개 초과) 지워야 하면 데이터 이상으로 보고 지우지 않음
+    if (gone.length <= 3) for (const k of gone) { batch.delete(db.doc('members/' + k)); n++; }
+    else console.warn('members sync: skipped deleting', gone.length);
     if (n) { try { await batch.commit(); } catch (e) { console.warn('member sync failed', e); } }
   }
 
@@ -291,6 +297,14 @@
       $('#a-chk').onclick = async () => { await S.user.reload(); if (auth.currentUser.emailVerified) { await auth.currentUser.getIdToken(true); location.reload(); } else msg('아직 인증이 확인되지 않았어요.'); };
       $('#a-resend').onclick = async () => { try { await S.user.sendEmailVerification({ url: location.href }); msg('다시 보냈어요.'); } catch (e) { msg(errMsg(e)); } };
       $('#a-out').onclick = () => auth.signOut();
+      return;
+    }
+
+    if (S.auth === 'serverErr') {
+      app.innerHTML = card(`<p class="muted">지금 서버에 연결이 잘 안 돼요. 잠시 후 다시 시도해주세요.</p>
+        <p class="small muted">${h(S.authErr || '')}</p>
+        <button class="btn" id="a-retry" style="width:100%;margin-top:8px">다시 시도</button>`);
+      $('#a-retry').onclick = () => location.reload();
       return;
     }
 
