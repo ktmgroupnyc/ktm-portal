@@ -605,7 +605,7 @@ function render(){
 }
 /* 15초 넘게 '불러오는 중'이면 어디서 멈췄는지 안내 + 저장된 캐시 지우기 버튼 */
 window.ktmReset=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('ktm_cache_')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{const rs=await navigator.serviceWorker?.getRegistrations?.();for(const r of rs||[])await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}try{const dbs=indexedDB.databases?await indexedDB.databases():[];for(const d of dbs)if(/firestore/i.test(d.name||''))indexedDB.deleteDatabase(d.name)}catch(e){}location.reload()};
-setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v32</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
+setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v33</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
 function _render(){
   const app=$('#app');
   if(S.noDb){app.innerHTML=`<div class="center"><div><h2>데이터에 연결할 수 없어요</h2><p class="muted">인터넷 연결과 firebase-config.js 설정을 확인해주세요.</p></div></div>`;return}
@@ -1282,7 +1282,7 @@ function wireApp(){
     await guard(()=>(tags.length||cn.text||(cn.hidden||[]).length)?S.db.doc('clocknotes/'+k).update({tags,by:S.me.name,at:Date.now()}):S.db.doc('clocknotes/'+k).delete(),'태그를 지웠어요')});
   document.querySelectorAll('[data-drag]').forEach(r=>{r.ondragstart=e=>{e.dataTransfer.setData('text/plain',r.dataset.drag);e.dataTransfer.effectAllowed='move';document.body.classList.add('dragging')};r.ondragend=()=>document.body.classList.remove('dragging')});
   document.querySelectorAll('[data-drop]').forEach(z=>{z.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';z.classList.add('dropover')};z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('dropover')};z.ondrop=e=>{e.preventDefault();z.classList.remove('dropover');document.body.classList.remove('dragging');const id=e.dataTransfer.getData('text/plain');if(id){const x=S.entries.find(q=>q.id===id);if(x&&z.dataset.drop==='pto'&&x.type==='vac')moveVacToPto(id);else if(x&&z.dataset.drop==='vac'&&x.type==='pto')movePtoToVac(id)}}});
-  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const[i,t]=b.dataset.add.split('|');openReq(i,canDirectEdit(i)||(isTeamMgr(i)&&(t==='pto'||t==='vac')),t)});
+  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const[i,t]=b.dataset.add.split('|');openReq(i,canDirectEdit(i)||isTeamMgr(i),t)});
   on('[data-pinsave]',b=>savePin(b.dataset.pinsave));
   on('[data-pinrand]',b=>randPin(b.dataset.pinrand));
   const ps=$('#pin-show');if(ps)ps.onchange=()=>{S.showPins=ps.checked;render()};
@@ -1369,7 +1369,7 @@ function openNote(k){const i=k.lastIndexOf('_'),d=k.slice(i+1);const cn=S.cnotes
   m.querySelectorAll('#cn-tags [data-t]').forEach(b=>b.onclick=()=>{const x=b.dataset.t;sel.has(x)?sel.delete(x):sel.add(x);b.classList.toggle('on',sel.has(x))});
   m.querySelector('#cn-go').onclick=async()=>{const v=t.value.trim();const tags=CTAGS.map(x=>x[0]).filter(x=>sel.has(x));const has=v||tags.length;
     const keepH=(cn.hidden||[]).length||cn.dismissed;const ok=await guard(()=>(has||keepH)?S.db.collection('clocknotes').doc(k).set({text:v,tags,hidden:cn.hidden||[],dismissed:!!cn.dismissed,by:S.me.name,at:Date.now()}):S.db.doc('clocknotes/'+k).delete(),has?'메모를 저장했어요':'메모를 지웠어요');if(ok)closeModal()}}
-/* 본인 팀 관리자(실장·팀장·대리·팀 결재 임원): 팀 직원의 PTO·병가·연차를 직접 기록 (메일 없음) */
+/* 본인 팀 관리자(실장·팀장·대리·팀 결재 임원): 팀 직원의 PTO·병가·연차·오버타임을 직접 기록 (메일 없음) */
 function isTeamMgr(empId){const me=S.me,e=S.emps[empId];if(!me||!e||empId===me.id)return false;if(me.role==='director')return true;
   if(me.role==='lead'&&e.team&&e.team===me.team)return true;if(me.role==='exec'&&(me.approveTeams||[]).includes(e.team))return true;
   const mine=(me.emails||[]).concat(me.email||[]).map(x=>String(x).toLowerCase());return (NOTIFY_MAP[e.team]||[]).some(([,m])=>mine.includes(m))}
@@ -1563,7 +1563,7 @@ function openReq(empId,direct,initType,preDate){
     if(!direct&&b.pend[type]&&type!=='ot_earn')txt+=` (대기 중 ${n2(b.pend[type])}${T[type].unit} 반영)`;
     pv.textContent=txt;pv.classList.toggle('over',over);
     g('rq-go').disabled=!r.date||!r.amount;
-    g('rq-go').textContent=direct&&!((type==='ot_earn'||type==='ot_use')&&S.me.role!=='director')?'기록 추가':'결재 요청 보내기';
+    g('rq-go').textContent=direct&&!((type==='ot_earn'||type==='ot_use')&&S.me.role!=='director'&&!isTeamMgr(empId))?'기록 추가':'결재 요청 보내기';
   }
   if(preDate){['p-date','o-date','u-date','v-a','v-b'].forEach(i=>{const el=m.querySelector('#'+i);if(el)el.value=preDate})}
   drawDays();ptoAuto('mode');
@@ -1572,11 +1572,11 @@ function openReq(empId,direct,initType,preDate){
     if(allow.length===1)seg.hidden=true;else seg.style.gridTemplateColumns='1fr 1fr';
     const ib=m.querySelector(`[data-t="${initType}"]`);if(ib)ib.click();
     const lb={pto:'Hourly PTO · 병가',vac:'연차 휴가',ot_earn:'오버타임'}[initType]||'';
-    m.querySelector('h2').textContent=`${direct&&empId!==S.me.id?spaced(e.name)+' · ':''}${lb} ${direct&&!((initType==='ot_earn'||initType==='ot_use')&&S.me.role!=='director')?'기록 추가':'결재 요청'}`}
+    m.querySelector('h2').textContent=`${direct&&empId!==S.me.id?spaced(e.name)+' · ':''}${lb} ${direct&&!((initType==='ot_earn'||initType==='ot_use')&&S.me.role!=='director'&&!isTeamMgr(empId))?'기록 추가':'결재 요청'}`}
   g('rq-go').onclick=async()=>{
     const r=build();if(!r.date||!r.amount)return;
     if((r.type==='ot_earn'||r.type==='ot_use')&&acctNoOt(empId,r.date)){toast('2027년부터 회계팀은 오버타임을 작성하지 않아요');return}g('rq-go').disabled=true;
-    /* 오버타임은 실장 외 누구든 결재 요청으로만 (승인돼야 기록됨) */const otReq=isOtT(r)&&S.me.role!=='director';if(!direct&&isTeamMgr(empId)&&(r.type==='pto'||r.type==='vac'))direct=true;
+    /* 오버타임은 실장 외 누구든 결재 요청으로만 (승인돼야 기록됨) */const otReq=isOtT(r)&&S.me.role!=='director'&&!isTeamMgr(empId);if(!direct&&isTeamMgr(empId))direct=true;
     const ok=await guard(async()=>{
       if(direct&&!otReq){const id='d'+Date.now().toString(36);const ds=r.type==='vac'?r.dates:[r.date];
         for(let i=0;i<ds.length;i++){const x={empId,type:r.type,date:ds[i],amount:r.type==='vac'?(+r.dayAmt||1):r.amount,reason:r.reason||'',note:r.note||'',confirmedBy:isOtT(r)?otCf(empId,S.me.name):((r.type==='vac'&&((S.emps[empId]||{}).approverAlias||{})[S.me.name])||S.me.name),createdAt:Date.now()+i};
