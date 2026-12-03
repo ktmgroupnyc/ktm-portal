@@ -16,7 +16,10 @@ service cloud.firestore {
     function isOwner() { return signedIn() && myEmail() == ownerEmail().lower(); }
     // 직원 목록(members)에 등록되고 활성인 사람
     function isMember() { return isOwner() || (signedIn() && exists(memPath()) && mem().active == true); }
-    function isAdmin() { return isOwner() || (isMember() && mem().role == 'director'); }
+    // 포털 관리 담당 직원(문제 해결 담당) — firebase-config.js의 PORTAL_ADMINS와 똑같이 적으세요
+    function portalAdmins() { return ['jooeun@ktmgroupnyc.com']; }
+    function isPortalAdmin() { return signedIn() && myEmail() in portalAdmins(); }
+    function isAdmin() { return isOwner() || isPortalAdmin() || (isMember() && mem().role == 'director'); }
     function isManager() { return isAdmin() || (isMember() && mem().role in ['lead', 'exec']); }
     function isSelf(empId) { return isMember() && exists(memPath()) && mem().empId == empId; }
     // 출퇴근 시트 업로드 권한(직원 정보의 canImport)

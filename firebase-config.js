@@ -12,6 +12,10 @@ window.FIREBASE_CONFIG = {
 /* ② 관리자(실장) 이메일 — firestore.rules 맨 위의 ownerEmail()과 똑같이 적으세요. */
 window.OWNER_EMAIL = "ktmgroupnyc@gmail.com";
 
+/* ②-1 포털 관리 담당(문제 해결 담당) 직원 이메일 — 직원 정보 수정·이메일 추가·로그인 목록 갱신 가능.
+ *      결재 권한은 바뀌지 않아요. firestore.rules의 portalAdmins()와 똑같이 적으세요. */
+window.PORTAL_ADMINS = ["jooeun@ktmgroupnyc.com"];
+
 /* ③ 결재 알림 자동 메일: Google Apps Script 배포 후 받은 "웹 앱 URL"을 따옴표 안에 붙여넣으세요.
  *    비워 두면 자동 발송 없이 "메일 초안 열기" 버튼만 나와요. */
 window.MAIL_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzhUDfu28_d6HdY1H7Swf3XyFRuhVRPyvcbw2Igjp1re94rvxFxPPJnt3r5fivrHFcK/exec";

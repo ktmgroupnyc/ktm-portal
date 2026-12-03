@@ -44,6 +44,7 @@
     const em = lower(u.email);
     rememberEmail(em);
     S.isOwner = !!OWNER && em === OWNER;
+    S.isPA = (window.PORTAL_ADMINS || []).map(lower).includes(em); // 포털 관리 담당
     let mem = null;
     let memErr = null;
     try { const d = await db.doc('members/' + em).get(); mem = d.exists ? d.data() : null; } catch (e) { memErr = e; console.warn('member check', e); }
@@ -115,7 +116,7 @@
     on(db.collection('settings'), s => { const d = s.docs.find(x => x.id === 'eventCats'); S.ecats = d ? (d.data().cats || null) : null; render(); });
     on(db.collection('events'), s => { S.events = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); });
     on(db.collection('clocknotes'), s => { S.cnotes = {}; s.docs.forEach(d => { S.cnotes[d.id] = d.data(); }); render(); });
-    if (isAdmin) on(db.collection('members'), s => { memDocs = {}; s.docs.forEach(d => { memDocs[d.id] = d.data(); }); scheduleSync(); });
+    if (isAdmin || S.isPA) on(db.collection('members'), s => { memDocs = {}; s.docs.forEach(d => { memDocs[d.id] = d.data(); }); scheduleSync(); });
   }
 
   /* ---------- 로그인 허용 목록(members) 자동 동기화: 실장/관리자가 접속해 있을 때 ---------- */
@@ -123,7 +124,7 @@
   function scheduleSync() { clearTimeout(syncT); syncT = setTimeout(syncMembers, 1500); }
   async function syncMembers() {
     if (!memDocs || !S.loaded.e || !S.empsOk || !Object.keys(S.emps || {}).length) return; // 직원 목록을 제대로 못 받았으면 절대 동기화하지 않음
-    if (!(S.isOwner || (S.me && S.me.role === 'director'))) return;
+    if (!(S.isOwner || S.isPA || (S.me && S.me.role === 'director'))) return;
     const want = {};
     Object.values(S.emps).forEach(e => empEmails(e).forEach(x => {
       want[x] = { empId: e.id, role: e.role || 'staff', active: e.active !== false, name: e.name || '' };
