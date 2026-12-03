@@ -52,6 +52,31 @@
     startListeners(em, mem);
   });
 
+  /* ---------- 자주 안 바뀌는 큰 데이터: 기기 저장 + 바뀐 것만 받기 ----------
+   * 처음(또는 7일마다) 한 번 전체를 받고, 그다음부터는 timeField가 저장본보다 최신인 문서만 서버에서 읽음.
+   * 이 컬렉션들은 '가져오기'로만 추가·덮어쓰기 되고 지워지지 않아서 이 방식이 맞음. */
+  const CACHE_VER = 1, CACHE_DAYS = 7;
+  function cachedSync(col, timeField, onDocs) {
+    const key = `ktm_cache_${col}_v${CACHE_VER}`, uid = (auth.currentUser && auth.currentUser.uid) || '';
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+    if (!c || c.uid !== uid || !(Date.now() - c.at < CACHE_DAYS * 864e5) || !Array.isArray(c.docs)) c = null;
+    const map = new Map(); let max = 0;
+    if (c) { c.docs.forEach(d => map.set(d.id, d)); max = c.max || 0; onDocs([...map.values()]); }
+    const at = c ? c.at : Date.now();
+    const q = c ? db.collection(col).where(timeField, '>', max) : db.collection(col);
+    return q.onSnapshot(s => {
+      s.docChanges().forEach(ch => {
+        if (ch.type === 'removed') { if (!c) map.delete(ch.doc.id); return; }
+        const d = { id: ch.doc.id, ...ch.doc.data() }; map.set(d.id, d);
+      });
+      map.forEach(d => { const t = +d[timeField] || 0; if (t > max) max = t; });
+      const docs = [...map.values()];
+      try { localStorage.setItem(key, JSON.stringify({ uid, at, max, docs })); } catch (e) { try { localStorage.removeItem(key); } catch (e2) {} }
+      onDocs(docs);
+    }, e => console.warn(col, e));
+  }
+
   /* ---------- 데이터 실시간 연결 ---------- */
   function startListeners(em, mem) {
     const role = S.isOwner ? 'director' : (mem && mem.role) || 'staff';
@@ -72,10 +97,14 @@
     const subClock = full => {
       if (unClock) { unClock(); unClock = null; }
       fullClock = full;
-      const q = full ? db.collection('timeclock') : db.collection('timeclock').where('empId', '==', mem.empId);
-      unClock = q.onSnapshot(s => { S.clock = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => console.warn(e));
+      if (!full) {
+        unClock = db.collection('timeclock').where('empId', '==', mem.empId).onSnapshot(s => { S.clock = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, e => console.warn(e));
+      } else {
+        // 전체 출퇴근 기록은 이 기기에 저장해 두고, 새로 가져온(importedAt이 더 최신인) 기록만 서버에서 받음 → 읽기 횟수 크게 절약
+        unClock = cachedSync('timeclock', 'importedAt', docs => { S.clock = docs; render(); });
+      }
       unsubs.push(() => unClock && unClock());
-      if (full) on(db.collection('clockfiles'), s => { S.cfiles = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); });
+      if (full) unsubs.push(cachedSync('clockfiles', 'uploadedAt', docs => { S.cfiles = docs; render(); }));
     };
     subClock(isManager || !mem || !mem.empId);
     // 시트 업로드 권한(canImport)이 있는 직원은 전체 출퇴근 기록이 필요함
