@@ -62,6 +62,11 @@ service cloud.firestore {
     match /events/{id}     { allow read, write: if isMember(); }
     match /clocknotes/{id} { allow read, write: if isMember(); }
     match /settings/{id}   { allow read: if isMember(); allow write: if isManager(); }
+    // Directory(연락처)에 직원이 직접 추가한 사람: 누구나 추가, 수정·삭제는 추가한 본인이나 관리자
+    match /contacts/{id} {
+      allow read, create: if isMember();
+      allow update, delete: if isAdmin() || (isMember() && resource.data.by == myEmail());
+    }
 
     // 푸시 알림 받을 기기 목록: 본인 기기만 등록·삭제 (보내는 건 구글 스크립트가 관리자 권한으로)
     match /pushTokens/{t} {

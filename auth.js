@@ -116,6 +116,8 @@
     on(db.collection('settings'), s => { const d = s.docs.find(x => x.id === 'eventCats'); S.ecats = d ? (d.data().cats || null) : null; render(); });
     on(db.collection('events'), s => { S.events = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); });
     on(db.collection('clocknotes'), s => { S.cnotes = {}; s.docs.forEach(d => { S.cnotes[d.id] = d.data(); }); render(); });
+    // Directory에 직원이 직접 추가한 연락처 (규칙을 아직 안 바꿨으면 조용히 비어 있음)
+    on(db.collection('contacts'), s => { S.contacts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => { S.contacts = []; });
     if (isAdmin || S.isPA) on(db.collection('members'), s => { memDocs = {}; s.docs.forEach(d => { memDocs[d.id] = d.data(); }); scheduleSync(); });
   }
 
