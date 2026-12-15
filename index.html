@@ -613,7 +613,7 @@ function render(){
 }
 /* 15초 넘게 '불러오는 중'이면 어디서 멈췄는지 안내 + 저장된 캐시 지우기 버튼 */
 window.ktmReset=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('ktm_cache_')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{const rs=await navigator.serviceWorker?.getRegistrations?.();for(const r of rs||[])await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}try{const dbs=indexedDB.databases?await indexedDB.databases():[];for(const d of dbs)if(/firestore/i.test(d.name||''))indexedDB.deleteDatabase(d.name)}catch(e){}location.reload()};
-setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v49</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
+setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v50</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
 function _render(){
   const app=$('#app');
   if(S.noDb){app.innerHTML=`<div class="center"><div><h2>데이터에 연결할 수 없어요</h2><p class="muted">인터넷 연결과 firebase-config.js 설정을 확인해주세요.</p></div></div>`;return}
@@ -1272,31 +1272,42 @@ function contactsView(){
   const tel=p=>p?`<span style="white-space:nowrap">${h(p)}</span>`:'';
   const myEm=String(((firebase.auth&&firebase.auth().currentUser)||{}).email||'').toLowerCase();
   const isAdm=S.isPA||S.isOwner||(S.me&&S.me.role==='director');
-  const extra=(S.contacts||[]).map(c=>({d:c.dept||'',r:c.rank||'',p:c.pos||'',n:c.name||'',ms:c.email?[c.email]:[],ph:c.phone||'',cid:c.id,mine:isAdm||c.by===myEm}));
-  const all=[...CONTACTS_OFFICE.map(([d,a,r,p,n,ms,ph])=>({d,r,p,n,ms,ph})),...CONTACTS_SITE.map(([d,r,p,n,ms,ph])=>({d,r,p,n,ms,ph})),...extra];
+  const ov={};(S.contacts||[]).forEach(c=>{if(c.base)ov[c.base]=c});
+  const apply=x=>{const o=ov[x.key];if(!o)return x;const y={...x};
+    if('name'in o)y.n=o.name;if('rank'in o)y.r=o.rank;if('dept'in o)y.d=o.dept;if('pos'in o)y.p=o.pos;if('phone'in o)y.ph=o.phone;if('email'in o)y.ms=splitMails(o.email);return y};
+  const extra=(S.contacts||[]).filter(c=>!c.base).map(c=>({d:c.dept||'',r:c.rank||'',p:c.pos||'',n:c.name||'',ms:splitMails(c.email),ph:c.phone||'',cid:c.id,canDel:isAdm||c.by===myEm}));
+  const all=[...CONTACTS_OFFICE.map(([d,a,r,p,n,ms,ph])=>apply({d,r,p,n,ms,ph,key:n})),...CONTACTS_SITE.map(([d,r,p,n,ms,ph])=>apply({d,r,p,n,ms,ph,key:n})),...extra];
   const isLead=x=>x.r==='사장'||x.r==='부사장';
-  const UM_GM=['호우','두부하우스','무색'];const ti=x=>{if(UM_GM.includes(x.d))return DIR_TEAMS.indexOf('우리맛');if(x.n==='임주희')return DIR_TEAMS.indexOf('Brand Development');const t=isLead(x)?'Leadership':x.d;const i=DIR_TEAMS.indexOf(t);return i<0?DIR_TEAMS.length:i};
-  const ri=x=>{if(x.n==='임주희')return 99;if(UM_GM.includes(x.d))return DIR_RANKS.indexOf('매니저')-0.5;const i=DIR_RANKS.indexOf(x.r);return i<0?DIR_RANKS.length:i};
+  const UM_GM=['호우','두부하우스','무색'];const ti=x=>{if(UM_GM.includes(x.d))return DIR_TEAMS.indexOf('우리맛');if(x.key==='임주희')return DIR_TEAMS.indexOf('Brand Development');const t=isLead(x)?'Leadership':x.d;const i=DIR_TEAMS.indexOf(t);return i<0?DIR_TEAMS.length:i};
+  const ri=x=>{if(x.key==='임주희')return 99;if(UM_GM.includes(x.d))return DIR_RANKS.indexOf('매니저')-0.5;const i=DIR_RANKS.indexOf(x.r);return i<0?DIR_RANKS.length:i};
   const list=all.map((x,i)=>({...x,i})).sort((a,b)=>ti(a)-ti(b)||ri(a)-ri(b)||a.i-b.i);
   const dept=x=>isLead(x)?'Leadership':h(x.d);
-  const tools=x=>x.cid&&x.mine?` <button class="del" data-dir-edit="${x.cid}" title="수정">✎</button><button class="del" data-dir-del="${x.cid}" title="삭제">✕</button>`:'';
+  const tools=x=>` <button class="del" data-dir-edit="${h(x.cid||'')}" data-dir-base="${h(x.key||'')}" title="수정">✎</button>${x.cid&&x.canDel?`<button class="del" data-dir-del="${x.cid}" title="삭제">✕</button>`:''}`;
   return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h3 class="team-h" style="margin:0 auto 0 0">Directory <span class="muted" style="font-weight:400;font-size:.85em">· 총 ${list.length}명</span></h3><button class="addbtn" id="dir-add" title="사람 추가" aria-label="사람 추가">+</button></div><div class="tbl-wrap"><table class="rec dir"><colgroup><col style="width:12%"><col style="width:9%"><col style="width:20%"><col style="width:19%"><col style="width:23%"><col style="width:17%"></colgroup><thead><tr><th style="text-align:left">성명</th><th>직급</th><th style="text-align:left">부서 · 매장</th><th style="text-align:left">영문 포지션</th><th style="text-align:left">이메일</th><th>전화번호</th></tr></thead><tbody>${list.map((x,k)=>`${k&&ti(x)>=4&&ti(list[k-1])<4?'<tr class="grp"><td colspan="6" style="text-align:left">매장</td></tr>':''}<tr><td class="c-name" style="text-align:left"><b>${h(x.n)}</b>${tools(x)}</td><td class="c-rank">${h(x.r)}</td><td class="c-dept" style="text-align:left">${dept(x)}</td><td class="c-pos" style="text-align:left">${h(x.p||'')}</td><td class="c-meta">${dept(x)} · ${h(x.r)}</td><td class="c-mail" style="text-align:left">${mail(x.ms)}</td><td class="c-tel">${tel(x.ph)}</td></tr>`).join('')}</tbody></table></div>`;
 }
-/* Directory 사람 추가·수정 (누구나 추가, 수정·삭제는 추가한 사람이나 관리자) */
-function openDirForm(id){const c=id?(S.contacts||[]).find(x=>x.id===id):null;if(id&&!c)return;const m=$('#modal');const v=k=>h((c&&c[k])||'');
-  m.innerHTML=`<div class="modal"><h2>${c?'연락처 수정':'Directory에 사람 추가'}</h2>
+const splitMails=v=>String(v||'').split(/[,\s;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+/* Directory 추가·수정: 전 직원 누구나. 기본 명단 사람은 수정 내용을 따로 저장해서 덮어 보여줌. 삭제는 직접 추가한 사람만(추가한 본인·관리자) */
+function dirBase(key){const o=CONTACTS_OFFICE.find(r=>r[4]===key);if(o){const[d,a,r,p,n,ms,ph]=o;return{name:n,rank:r,dept:d,pos:p,email:ms.join(', '),phone:ph}}const t=CONTACTS_SITE.find(r=>r[3]===key);if(t){const[d,r,p,n,ms,ph]=t;return{name:n,rank:r,dept:d,pos:p,email:ms.join(', '),phone:ph}}return null}
+function openDirForm(id,baseKey){let c=id?(S.contacts||[]).find(x=>x.id===id):null;let cur=c;
+  if(!c&&baseKey){const b=dirBase(baseKey);if(!b)return;const o=(S.contacts||[]).find(x=>x.base===baseKey)||{};cur={...b,...o}}
+  if(id&&!c)return;const m=$('#modal');const v=k=>h((cur&&cur[k])||'');
+  m.innerHTML=`<div class="modal"><h2>${cur?'연락처 수정':'Directory에 사람 추가'}</h2>
     <div class="f"><label>성명</label><input id="df-name" value="${v('name')}"></div>
     <div class="f2"><div class="f"><label>직급</label><input id="df-rank" value="${v('rank')}" placeholder="예: 사원, 매니저"></div><div class="f"><label>부서 · 매장</label><input id="df-dept" value="${v('dept')}" placeholder="예: Accounting, 우리맛"></div></div>
     <div class="f"><label>영문 포지션</label><input id="df-pos" value="${v('pos')}" placeholder="예: Accountant"></div>
-    <div class="f2"><div class="f"><label>이메일</label><input id="df-email" type="email" value="${v('email')}"></div><div class="f"><label>전화번호</label><input id="df-phone" value="${v('phone')}" placeholder="예: 917-000-0000"></div></div>
+    <div class="f2"><div class="f"><label>이메일 <span class="muted small">(여러 개면 쉼표로)</span></label><input id="df-email" value="${v('email')}"></div><div class="f"><label>전화번호</label><input id="df-phone" value="${v('phone')}" placeholder="예: 917-000-0000"></div></div>
     <div class="actions"><button class="btn" data-close>닫기</button><button class="btn primary" id="df-go">저장</button></div></div>`;
   m.hidden=false;wireClose();
-  m.querySelector('#df-go').onclick=async()=>{const g=k=>m.querySelector('#df-'+k).value.trim();const d={name:g('name'),rank:g('rank'),dept:g('dept'),pos:g('pos'),email:g('email').toLowerCase(),phone:g('phone')};
+  m.querySelector('#df-go').onclick=async()=>{const g=k=>m.querySelector('#df-'+k).value.trim();const d={name:g('name'),rank:g('rank'),dept:g('dept'),pos:g('pos'),email:splitMails(g('email')).join(', '),phone:g('phone')};
     if(!d.name){toast('성명을 입력하세요');return}
-    const ok=await guard(()=>c?S.db.doc('contacts/'+c.id).update(d):S.db.collection('contacts').add({...d,by:String(((firebase.auth().currentUser)||{}).email||'').toLowerCase(),byName:(S.me&&S.me.name)||'',createdAt:Date.now()}),c?'수정했어요':'추가했어요');if(ok)closeModal()}}
+    const who={by2:String(((firebase.auth().currentUser)||{}).email||'').toLowerCase(),byName2:(S.me&&S.me.name)||'',updatedAt:Date.now()};
+    const ok=await guard(()=>{
+      if(c)return S.db.doc('contacts/'+c.id).update({...d,...who});
+      if(baseKey)return S.db.doc('contacts/b_'+baseKey.replace(/[\/.#$\[\]]/g,'_')).set({...d,base:baseKey,...who},{merge:true});
+      return S.db.collection('contacts').add({...d,by:who.by2,byName:who.byName2,createdAt:Date.now()})},cur?'수정했어요':'추가했어요');if(ok)closeModal()}}
 document.addEventListener('click',async ev=>{const t=ev.target;if(!(t instanceof Element))return;
   if(t.closest('#dir-add')){openDirForm();return}
-  const ed=t.closest('[data-dir-edit]');if(ed){openDirForm(ed.dataset.dirEdit);return}
+  const ed=t.closest('[data-dir-edit]');if(ed){openDirForm(ed.dataset.dirEdit||null,ed.dataset.dirBase||null);return}
   const dl=t.closest('[data-dir-del]');if(dl){const c=(S.contacts||[]).find(x=>x.id===dl.dataset.dirDel);if(!c)return;if(!confirm(`${c.name} 님을 Directory에서 지울까요?`))return;await guard(()=>S.db.doc('contacts/'+c.id).delete(),'지웠어요')}});
 function labelTables(){document.querySelectorAll('table.rec').forEach(t=>{const hs=[];t.querySelectorAll('thead th').forEach(th=>{th.dataset.label=th.textContent.trim();const n=+th.getAttribute('colspan')||1;for(let i=0;i<n;i++)hs.push(i?'':th.textContent.trim())});t.querySelectorAll('tbody tr').forEach(tr=>{let c=0;tr.querySelectorAll('td').forEach(td=>{td.dataset.label=hs[c]||'';c+=+td.getAttribute('colspan')||1})})})}
 function wireApp(){
