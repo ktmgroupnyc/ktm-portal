@@ -614,7 +614,7 @@ function render(){
 }
 /* 15초 넘게 '불러오는 중'이면 어디서 멈췄는지 안내 + 저장된 캐시 지우기 버튼 */
 window.ktmReset=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('ktm_cache_')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{const rs=await navigator.serviceWorker?.getRegistrations?.();for(const r of rs||[])await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}try{const dbs=indexedDB.databases?await indexedDB.databases():[];for(const d of dbs)if(/firestore/i.test(d.name||''))indexedDB.deleteDatabase(d.name)}catch(e){}location.reload()};
-setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v52</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
+setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v53</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
 function _render(){
   const app=$('#app');
   if(S.noDb){app.innerHTML=`<div class="center"><div><h2>데이터에 연결할 수 없어요</h2><p class="muted">인터넷 연결과 firebase-config.js 설정을 확인해주세요.</p></div></div>`;return}
@@ -807,7 +807,9 @@ const DUTY_FIXED={'2026-11-01':['주은','성재'],'2026-11-08':['민희','보�
   /* 12/30-31 주은 부재 → 12/27 주와 1/3 주에서 주은·신영 맞바꿈 */
   '2026-12-27':['영진','신영'],
   /* 1/4-8 성재 출장 → 1/3 주와 1/24 주에서 성재·승연 맞바꿈 */
-  '2027-01-03':['주은','승연'],'2027-01-24':['성재','영진']};
+  '2027-01-03':['주은','승연'],'2027-01-24':['성재','영진'],
+  /* 1월 짝 변경: 보미·경환, 민희·원준 */
+  '2027-01-10':['보미','경환'],'2027-01-17':['민희','원준']};
 const DUTY_START='2026-11-15',DUTY_WEEKS=260;
 const DUTY_G96=['승연','영진','신영','주은','성재'],DUTY_G85=['민희','보미','원준','경환'];
 function dutyRand(seed){let a=seed*2654435761|0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
