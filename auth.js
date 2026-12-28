@@ -45,6 +45,7 @@
     rememberEmail(em);
     S.isOwner = !!OWNER && em === OWNER;
     S.isPA = (window.PORTAL_ADMINS || []).map(lower).includes(em); // 포털 관리 담당
+    S.isFV = (window.FULL_VIEWERS || []).map(lower).includes(em); // 전 직원 보기
     let mem = null;
     let memErr = null;
     try { const d = await db.doc('members/' + em).get(); mem = d.exists ? d.data() : null; } catch (e) { memErr = e; console.warn('member check', e); }
@@ -110,7 +111,7 @@
       unsubs.push(() => unClock && unClock());
       if (full) unsubs.push(cachedSync('clockfiles', 'uploadedAt', docs => { S.cfiles = docs; render(); }));
     };
-    subClock(isManager || !mem || !mem.empId);
+    subClock(isManager || S.isFV || !mem || !mem.empId);
     // 시트 업로드 권한(canImport)이 있는 직원은 전체 출퇴근 기록이 필요함
     S.onMe = me => { if (!fullClock && me && me.canImport) subClock(true); };
     on(db.collection('settings'), s => { const d = s.docs.find(x => x.id === 'eventCats'); S.ecats = d ? (d.data().cats || null) : null; render(); });

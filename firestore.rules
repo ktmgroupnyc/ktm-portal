@@ -19,6 +19,9 @@ service cloud.firestore {
     // 포털 관리 담당 직원(문제 해결 담당) — firebase-config.js의 PORTAL_ADMINS와 똑같이 적으세요
     function portalAdmins() { return ['jooeun@ktmgroupnyc.com']; }
     function isPortalAdmin() { return signedIn() && myEmail() in portalAdmins(); }
+    // 모든 직원 기록을 볼 수 있는 사람(보기만) — firebase-config.js의 FULL_VIEWERS와 똑같이 적으세요
+    function fullViewers() { return ['jk@ktmgroupnyc.com']; }
+    function isFullViewer() { return signedIn() && myEmail() in fullViewers(); }
     function isAdmin() { return isOwner() || isPortalAdmin() || (isMember() && mem().role == 'director'); }
     function isManager() { return isAdmin() || (isMember() && mem().role in ['lead', 'exec']); }
     function isSelf(empId) { return isMember() && exists(memPath()) && mem().empId == empId; }
@@ -48,12 +51,12 @@ service cloud.firestore {
 
     // 출퇴근 기록: 관리자·팀장·임원은 전체, 일반 직원은 본인 것만 읽기
     match /timeclock/{id} {
-      allow read: if isManager() || canImport() || (isMember() && resource.data.empId == mem().empId);
+      allow read: if isManager() || isFullViewer() || canImport() || (isMember() && resource.data.empId == mem().empId);
       allow write: if canImport();
     }
     // 출퇴근 원본 시트(전 직원 기록이 들어 있음)
     match /clockfiles/{id} {
-      allow read: if isManager() || canImport();
+      allow read: if isManager() || isFullViewer() || canImport();
       allow write: if canImport();
     }
 
