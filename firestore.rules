@@ -17,7 +17,7 @@ service cloud.firestore {
     // 직원 목록(members)에 등록되고 활성인 사람
     function isMember() { return isOwner() || (signedIn() && exists(memPath()) && mem().active == true); }
     // 포털 관리 담당 직원(문제 해결 담당) — firebase-config.js의 PORTAL_ADMINS와 똑같이 적으세요
-    function portalAdmins() { return ['jooeun@ktmgroupnyc.com']; }
+    function portalAdmins() { return ['jooeun@ktmgroupnyc.com', 'youngji@ktmgroupnyc.com', 'jk@ktmgroupnyc.com']; }
     function isPortalAdmin() { return signedIn() && myEmail() in portalAdmins(); }
     // 모든 직원 기록을 볼 수 있는 사람(보기만) — firebase-config.js의 FULL_VIEWERS와 똑같이 적으세요
     function fullViewers() { return ['jk@ktmgroupnyc.com']; }

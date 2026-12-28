@@ -14,7 +14,7 @@ window.OWNER_EMAIL = "ktmgroupnyc@gmail.com";
 
 /* ②-1 포털 관리 담당(문제 해결 담당) 직원 이메일 — 직원 정보 수정·이메일 추가·로그인 목록 갱신 가능.
  *      결재 권한은 바뀌지 않아요. firestore.rules의 portalAdmins()와 똑같이 적으세요. */
-window.PORTAL_ADMINS = ["jooeun@ktmgroupnyc.com"];
+window.PORTAL_ADMINS = ["jooeun@ktmgroupnyc.com", "youngji@ktmgroupnyc.com", "jk@ktmgroupnyc.com"];
 
 /* ②-2 모든 직원 기록을 볼 수 있는 사람(보기만, 결재 권한은 그대로). firestore.rules의 fullViewers()와 똑같이 적으세요. */
 window.FULL_VIEWERS = ["jk@ktmgroupnyc.com"];
