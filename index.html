@@ -513,15 +513,17 @@ function tierOf(hire,adj=0){
   const nth=Math.max(1,y+1+(+adj||0));let idx=TIERS.findIndex(t=>nth<=t.max);if(idx<0)idx=TIERS.length-1;
   return{nth,idx,base:TIERS[idx].d};
 }
-function tierOfEmp(e){if(e.tierOverride!=null&&TIERS[e.tierOverride]){const a=e.hireDate?tierOf(e.hireDate,e.tierAdj):null;return{nth:a?a.nth:null,idx:+e.tierOverride,base:TIERS[e.tierOverride].d,manual:!a,override:true}}if(e.hireDate)return tierOf(e.hireDate,e.tierAdj);if(e.tierIdx!=null&&TIERS[e.tierIdx])return{nth:null,idx:e.tierIdx,base:TIERS[e.tierIdx].d,manual:true};return null}
+/* 근속 구간 수동 지정은 연도별로 저장(tierOverrides[연도]). 예전 방식(tierOverride)은 2026년에만 적용 — 입사일이 없는 직원은 모든 연도에 적용 */
+function tierOvFor(e,y=YEAR){const m=e.tierOverrides||{};if(Object.prototype.hasOwnProperty.call(m,y))return m[y];if(e.tierOverride!=null&&(y===BASE_YEAR||!e.hireDate))return e.tierOverride;return null}
+function tierOfEmp(e){const ov=tierOvFor(e);if(ov!=null&&TIERS[ov]){const a=e.hireDate?tierOf(e.hireDate,e.tierAdj):null;return{nth:a?a.nth:null,idx:+ov,base:TIERS[ov].d,manual:!a,override:true}}if(e.hireDate)return tierOf(e.hireDate,e.tierAdj);if(e.tierIdx!=null&&TIERS[e.tierIdx])return{nth:null,idx:e.tierIdx,base:TIERS[e.tierIdx].d,manual:true};return null}
 const canSetTier=()=>{const m=S.me;return !!m&&/박영지|김정민/.test((m.name||'').replace(/\s/g,''))}; /* 근속 연차별 휴가 일수: 박영지 실장·김정민 부사장만 */
-function tierSelect(e,t){if(!canSetTier()||e.role==='exec')return '';const cur=e.tierOverride!=null&&TIERS[e.tierOverride]?String(e.tierOverride):'';
+function tierSelect(e,t){if(!canSetTier()||e.role==='exec')return '';const ov=tierOvFor(e);const cur=ov!=null&&TIERS[ov]?String(ov):'';
   return `<select class="tier-sel" data-tiersel="${e.id}" title="근속 구간 선택"><option value="" ${cur===''?'selected':''}>자동 (입사일 기준)</option>${TIERS.map((x,i)=>`<option value="${i}" ${cur===String(i)?'selected':''}>${x.l} · ${x.d}일</option>`).join('')}</select>`}
 async function setTier(id,val){const e=S.emps[id];if(!e||!canSetTier())return;
   const oldT=tierOfEmp(e),cfg=yearCfg(e),nv=val===''?null:+val;
-  const newT=tierOfEmp({...e,tierOverride:nv});const extra=oldT?Math.round((cfg.vacDays-oldT.base)*100)/100:0;
+  const ovs={...(e.tierOverrides||{}),[YEAR]:nv};const newT=tierOfEmp({...e,tierOverrides:ovs});const extra=oldT?Math.round((cfg.vacDays-oldT.base)*100)/100:0;
   const vac=newT?Math.max(0,newT.base+extra):cfg.vacDays;
-  const upd={tierOverride:nv,...(YEAR===BASE_YEAR?{vacDays:vac}:{years:{...(e.years||{}),[YEAR]:{carryOver:cfg.carryOver,ptoAnnual:cfg.ptoAnnual,vacDays:vac,otCarry:cfg.otCarry}}})};
+  const upd={tierOverrides:ovs,...(YEAR===BASE_YEAR?{tierOverride:nv,vacDays:vac}:{years:{...(e.years||{}),[YEAR]:{carryOver:cfg.carryOver,ptoAnnual:cfg.ptoAnnual,vacDays:vac,otCarry:cfg.otCarry}}})};
   await guard(()=>S.db.doc('employees/'+id).update(upd),newT?`${TIERS[newT.idx].l} · ${YEAR} 연차 ${n2(vac)}일로 저장했어요`:'저장했어요')}
 function tierTable(hire){
   const t=hire&&typeof hire==='object'?hire:tierOf(hire);
@@ -617,7 +619,7 @@ function render(){
 }
 /* 15초 넘게 '불러오는 중'이면 어디서 멈췄는지 안내 + 저장된 캐시 지우기 버튼 */
 window.ktmReset=async()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('ktm_cache_')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{const rs=await navigator.serviceWorker?.getRegistrations?.();for(const r of rs||[])await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}try{const dbs=indexedDB.databases?await indexedDB.databases():[];for(const d of dbs)if(/firestore/i.test(d.name||''))indexedDB.deleteDatabase(d.name)}catch(e){}location.reload()};
-setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v58</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
+setTimeout(()=>{const stuck=S.auth==='loading'||(S.auth==='ready'&&!(S.loaded.e&&S.loaded.n&&S.loaded.r));if(!stuck&&!S.noDb&&S.auth)return;const app=$('#app');if(!app||!/불러오는 중/.test(app.textContent))return;let tried=false;try{tried=sessionStorage.getItem('ktm_reset')==='1'}catch(e){}if(!tried){try{sessionStorage.setItem('ktm_reset','1')}catch(e){}app.innerHTML=`<div class="center muted">저장된 데이터를 새로 받는 중…</div>`;ktmReset();return}app.innerHTML=`<div class="center"><div style="max-width:520px"><h2>데이터가 오지 않아요</h2><p class="muted">멈춘 단계: ${S.auth==='loading'?'로그인 확인':'데이터 받기'} (직원 ${S.loaded.e?'○':'×'} · 기록 ${S.loaded.n?'○':'×'} · 요청 ${S.loaded.r?'○':'×'}) · v59</p><p><button class="btn" onclick="location.reload()">다시 시도</button> <button class="btn" onclick="ktmReset()">저장된 데이터 지우고 다시 열기</button></p></div></div>`},15000);
 function _render(){
   const app=$('#app');
   if(S.noDb){app.innerHTML=`<div class="center"><div><h2>데이터에 연결할 수 없어요</h2><p class="muted">인터넷 연결과 firebase-config.js 설정을 확인해주세요.</p></div></div>`;return}
